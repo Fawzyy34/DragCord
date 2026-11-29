@@ -788,6 +788,7 @@ async fn send_connected(
         bail!("Discord asked for {chosen:?} video, and Yapfast offered {offered:?}");
     }
     *lock(&shared.chosen) = Some(chosen);
+    connection.codec = Some(chosen);
     tracing::info!(codec = ?chosen, ?offered, "Discord chose the stream's codec");
     if media.as_ref().is_none_or(|media| media.video != video) {
         *media = Some(SendingMedia::new(video, chosen));
@@ -847,13 +848,13 @@ async fn send_connected(
                 if Some(frame.codec) != *lock(&shared.chosen) {
                     continue;
                 }
-                packetizer.set_codec(frame.codec);
+                media.packetizer.set_codec(frame.codec);
                 let Some(payload) = connection.dave.encrypt(frame.codec, &frame.data) else {
                     continue;
                 };
                 sent.frames += 1;
                 sent.keyframes += u32::from(frame.keyframe);
-                let packets_of_frame = packetizer.packets(&payload, frame.timestamp, frame.keyframe);
+                let packets_of_frame = media.packetizer.packets(&payload, frame.timestamp, frame.keyframe);
                 let bytes: usize = packets_of_frame.iter().map(Vec::len).sum();
                 let rate = pacing_rate(pacing.target(), bytes, fps);
                 pending.extend(schedule(Instant::now(), packets_of_frame, rate));
@@ -867,10 +868,10 @@ async fn send_connected(
                 while pending.front().is_some_and(|&(due, _)| due <= now)
                     && let Some((_, mut packet)) = pending.pop_front()
                 {
-                    history.remember(&packet, sent_at);
+                    media.history.remember(&packet, sent_at);
                     let clear = rtp::rtp_clear_len(&packet).unwrap_or(packet.len());
-                    packets = packets.wrapping_add(1);
-                    octets = octets.wrapping_add((packet.len() - clear) as u32);
+                    media.packets = media.packets.wrapping_add(1);
+                    media.octets = media.octets.wrapping_add((packet.len() - clear) as u32);
                     connection.transport.seal(&mut packet, clear)?;
                     connection.udp.send(&packet).await?;
                     shared.video_bytes.fetch_add(packet.len() as u64, Ordering::Relaxed);
@@ -883,12 +884,12 @@ async fn send_connected(
                         video,
                         std::time::SystemTime::now(),
                         pending_timestamp,
-                        packets,
-                        octets,
+                        media.packets,
+                        media.octets,
                     );
                     if let Some(&(_, middle)) = rtp::sender_reports(&report).first() {
-                        echoed[reports_sent % ECHOED] = (middle, std::time::Instant::now());
-                        reports_sent += 1;
+                        media.echoed[media.reports_sent % ECHOED] = (middle, std::time::Instant::now());
+                        media.reports_sent += 1;
                     }
                     connection.transport.seal(&mut report, rtp::RTCP_CLEAR)?;
                     connection.udp.send(&report).await?;
@@ -912,6 +913,7 @@ async fn send_connected(
                         if offered.contains(&codec) && !withdrawn.contains(&codec) {
                             tracing::info!(?codec, "Discord switched the stream's codec");
                             *lock(&shared.chosen) = Some(codec);
+                            connection.codec = Some(codec);
                             shared.keyframe.store(true, Ordering::Relaxed);
                         } else {
                             tracing::warn!(?codec, "Discord asked for a codec Yapfast didn't offer");
@@ -930,10 +932,10 @@ async fn send_connected(
                     continue;
                 };
                 let mut packet =
-                    rtp::opus_packet(ssrc, sound_sequence, sound.timestamp, sound_packets == 0, &payload);
-                sound_sequence = sound_sequence.wrapping_add(1);
-                sound_packets = sound_packets.wrapping_add(1);
-                sound_octets = sound_octets.wrapping_add(payload.len() as u32);
+                    rtp::opus_packet(ssrc, media.sound_sequence, sound.timestamp, media.sound_packets == 0, &payload);
+                media.sound_sequence = media.sound_sequence.wrapping_add(1);
+                media.sound_packets = media.sound_packets.wrapping_add(1);
+                media.sound_octets = media.sound_octets.wrapping_add(payload.len() as u32);
                 let clear = rtp::rtp_clear_len(&packet).unwrap_or(packet.len());
                 connection.transport.seal(&mut packet, clear)?;
                 connection.udp.send(&packet).await?;
@@ -944,8 +946,8 @@ async fn send_connected(
                         ssrc,
                         std::time::SystemTime::now(),
                         sound.timestamp,
-                        sound_packets,
-                        sound_octets,
+                        media.sound_packets,
+                        media.sound_octets,
                     );
                     connection.transport.seal(&mut report, rtp::RTCP_CLEAR)?;
                     connection.udp.send(&report).await?;
@@ -971,8 +973,8 @@ async fn send_connected(
                     sent.requests += 1;
                     shared.keyframe_requests.fetch_add(1, Ordering::Relaxed);
                     let now = std::time::Instant::now();
-                    if keyframe_due(answered, now) {
-                        answered = Some(now);
+                    if keyframe_due(media.answered, now) {
+                        media.answered = Some(now);
                         shared.keyframe.store(true, Ordering::Relaxed);
                     }
                 }
@@ -983,7 +985,7 @@ async fn send_connected(
                 }
                 if let Some(reception) = rtp::reception(rtcp, video) {
                     let now = std::time::Instant::now();
-                    let trip = echoed
+                    let trip = media.echoed
                         .iter()
                         .find(|&&(middle, _)| reception.last_report != 0 && middle == reception.last_report)
                         .and_then(|&(_, sent)| rtp::round_trip(sent, now, reception.delay));
@@ -1002,7 +1004,7 @@ async fn send_connected(
                 let now = std::time::Instant::now();
                 let in_flight = pacing.in_flight();
                 for lost in rtp::nacked(rtcp, video).into_iter().take(RESENDS) {
-                    if again.ask(lost, now, in_flight) {
+                    if media.again.ask(lost, now, in_flight) {
                         sent.asked += 1;
                     } else {
                         sent.repeats += 1;
@@ -1011,15 +1013,15 @@ async fn send_connected(
             }
             // The packets viewers asked for again, a batch a turn, between the
             // loop's other arms like one of its own.
-            _ = tokio::time::sleep_until(again.due(std::time::Instant::now()).into()), if again.waiting() => {
+            _ = tokio::time::sleep_until(media.again.due(std::time::Instant::now()).into()), if media.again.waiting() => {
                 let now = std::time::Instant::now();
-                for _ in 0..again.batch(pacing.target(), congestion::PACE, now) {
-                    let Some(lost) = again.next(now) else {
+                for _ in 0..media.again.batch(pacing.target(), congestion::PACE, now) {
+                    let Some(lost) = media.again.next(now) else {
                         break;
                     };
-                    let Some(mut packet) = history
+                    let Some(mut packet) = media.history
                         .get(lost, now)
-                        .and_then(|original| packetizer.retransmit(original, rtx))
+                        .and_then(|original| media.packetizer.retransmit(original, rtx))
                     else {
                         sent.too_late += 1;
                         continue;
@@ -1034,13 +1036,13 @@ async fn send_connected(
                     shared.resent.fetch_add(1, Ordering::Relaxed);
                     sent.resent += 1;
                 }
-                again.wrote(std::time::Instant::now());
+                media.again.wrote(std::time::Instant::now());
             }
             _ = log.tick() => {
                 let target_kbps = pacing.target() / 1000;
                 let sending_kbps = pacing.sending(std::time::Instant::now()).map(|sending| sending / 1000);
                 let received_kbps = pacing.received().map(|received| received / 1000);
-                tracing::debug!(?sent, packets, octets, target_kbps, sending_kbps, received_kbps, "stream sent");
+                tracing::debug!(?sent, packets = media.packets, octets = media.octets, target_kbps, sending_kbps, received_kbps, "stream sent");
                 sent = Sent::default();
             }
         }
