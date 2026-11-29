@@ -1343,24 +1343,16 @@ async fn a_call_follows_a_move_to_another_voice_server() {
         .map(|found| found.id.clone())
         .unwrap();
     post_control(server, &format!("/_control/voice-move?channel={to}"), "");
-    let channel = live_where(&mut live, |event| match event {
-        Live::VoiceChannel {
+    let (channel, moved) = live_where(&mut live, |event| match event {
+        Live::VoiceMoved {
             guild: moved,
             channel,
-        } if moved == *guild => Some(channel),
+            server,
+        } if moved == *guild => Some((channel, server)),
         _ => None,
     })
     .await;
     assert_eq!(channel, to);
-    let moved = live_where(&mut live, |event| match event {
-        Live::VoiceMoved {
-            guild: moved,
-            server,
-            ..
-        } if moved == *guild => Some(server),
-        _ => None,
-    })
-    .await;
     assert_ne!(
         moved.session_id, assigned.session_id,
         "a forced channel move mints a voice session"
