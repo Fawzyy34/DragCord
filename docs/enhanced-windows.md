@@ -1,6 +1,6 @@
-# Yapfast Enhanced 2.0 pour Windows x64
+# Discord(Y) 2.0 pour Windows x64
 
-Décompresse l’archive dans un dossier de ton choix et lance `yapfast-enhanced.exe`.
+Décompresse l’archive dans un dossier de ton choix et lance `Discord(Y).exe`.
 Tu peux garder l’exécutable V1 dans son dossier d’origine.
 Les données sont conservées dans `%LOCALAPPDATA%\yapfast\Yapfast Enhanced\data`.
 La session Discord est enregistrée dans une entrée propre au fork du Gestionnaire
@@ -12,7 +12,7 @@ Lorsque Yapfast officiel gère déjà les liens Discord, désactive cette option
 dans ses paramètres avant de l’activer dans Enhanced.
 L’option enregistre également le protocole `yapfast-enhanced:`.
 
-Le lanceur `yapfast-enhanced-low-memory.cmd` active un mode moins gourmand
+Le lanceur `Discord(Y)-low-memory.cmd` active un mode moins gourmand
 pour les miniatures de favoris GIF. Il limite à six les préparations simultanées,
 téléchargements compris. Le nightly limite déjà l’encodage à deux miniatures.
 
@@ -21,7 +21,7 @@ dans un nouveau dossier. Vérifie ses sommes SHA-256 avant de l’exécuter. Les
 à jour automatiques nécessitent un canal signé propre au fork. Les mises à jour
 de Yapfast officiel ne s’installent pas depuis Enhanced.
 
-Yapfast Enhanced est un client Discord tiers. Consulte les
+Discord(Y) est un client Discord tiers. Consulte les
 [conditions de Discord](https://discord.com/terms) avant de connecter ton compte.
 Le symbole Clyde provient des [ressources officielles de Discord](https://discord.com/branding).
 L’archive source correspondante accompagne le ZIP Windows. Le fichier

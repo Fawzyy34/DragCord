@@ -19,8 +19,7 @@ pub mod signature;
 
 /// The fork can enable an update feed after it has a signed release channel.
 const RELEASES: Option<&str> = None;
-pub(crate) const MANUAL_UPDATE: &str =
-    "Install Yapfast Enhanced updates from the Enhanced portable release.";
+pub(crate) const MANUAL_UPDATE: &str = "Install Discord(Y) updates from its portable release.";
 
 /// Where a release's page is, for the browser to open: only this project's.
 const PAGES: &str = "https://github.com/yapfast/yapfast/releases/";

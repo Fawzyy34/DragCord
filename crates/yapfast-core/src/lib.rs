@@ -109,7 +109,10 @@ pub fn init_tls() -> anyhow::Result<()> {
         .map_err(|_| anyhow::anyhow!("could not initialize the TLS provider"))
 }
 
-/// The fork's display name and desktop integration identifier.
+/// The displayed product name.
+pub const DISPLAY_NAME: &str = "Discord(Y)";
+
+/// The legacy application name and desktop identifier used for stored settings.
 pub const APP_NAME: &str = "Yapfast Enhanced";
 pub const APP_ID: &str = "io.github.yapfast.YapfastEnhanced";
 

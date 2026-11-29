@@ -261,7 +261,7 @@ mod linux {
         }
 
         fn title(&self) -> String {
-            "Yapfast".into()
+            yapfast_core::DISPLAY_NAME.into()
         }
 
         fn category(&self) -> ksni::Category {
@@ -274,7 +274,7 @@ mod linux {
 
         fn tool_tip(&self) -> ksni::ToolTip {
             ksni::ToolTip {
-                title: "Yapfast".into(),
+                title: yapfast_core::DISPLAY_NAME.into(),
                 description: if self.shown.unread {
                     "Unread messages".into()
                 } else {
@@ -297,13 +297,13 @@ mod linux {
                 }
                 .into()
             };
-            let mut menu = vec![item("Open Yapfast", Choice::Open)];
+            let mut menu = vec![item("Open Discord(Y)", Choice::Open)];
             if self.shown.call {
                 menu.push(item("Disconnect", Choice::Disconnect));
             }
             menu.push(MenuItem::Separator);
             menu.push(item("Check for updates", Choice::CheckForUpdates));
-            menu.push(item("Restart Yapfast", Choice::Restart));
+            menu.push(item("Restart Discord(Y)", Choice::Restart));
             menu.push(MenuItem::Separator);
             menu.push(item("Quit", Choice::Quit));
             menu
@@ -407,7 +407,7 @@ mod windows {
                 let window = CreateWindowExW(
                     0,
                     w!("YapfastTray"),
-                    w!("Open Yapfast"),
+                    w!("Open Discord(Y)"),
                     WS_OVERLAPPED,
                     0,
                     0,
@@ -432,7 +432,11 @@ mod windows {
                     hIcon: icons[0].0,
                     ..std::mem::zeroed()
                 };
-                for (place, unit) in data.szTip.iter_mut().zip("Yapfast".encode_utf16()) {
+                for (place, unit) in data
+                    .szTip
+                    .iter_mut()
+                    .zip(yapfast_core::DISPLAY_NAME.encode_utf16())
+                {
                     *place = unit;
                 }
                 let added = notify(NIM_ADD, &data);
@@ -567,13 +571,13 @@ mod windows {
                     ..std::mem::zeroed()
                 },
             );
-            AppendMenuW(menu, MF_STRING, OPEN, w!("Open Yapfast"));
+            AppendMenuW(menu, MF_STRING, OPEN, w!("Open Discord(Y)"));
             if call {
                 AppendMenuW(menu, MF_STRING, DISCONNECT, w!("Disconnect"));
             }
             AppendMenuW(menu, MF_SEPARATOR, 0, std::ptr::null());
             AppendMenuW(menu, MF_STRING, CHECK_FOR_UPDATES, w!("Check for updates"));
-            AppendMenuW(menu, MF_STRING, RESTART, w!("Restart Yapfast"));
+            AppendMenuW(menu, MF_STRING, RESTART, w!("Restart Discord(Y)"));
             AppendMenuW(menu, MF_SEPARATOR, 0, std::ptr::null());
             AppendMenuW(menu, MF_STRING, QUIT, w!("Quit"));
             SetMenuDefaultItem(menu, OPEN as u32, 0);

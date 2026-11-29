@@ -36,7 +36,7 @@ fn command(root: &Path) -> std::io::Result<Vec<String>> {
     // The upstream client detects its handler with this substring.
     if program.to_ascii_lowercase().contains("yapfast.exe") {
         return Err(std::io::Error::other(
-            "Use yapfast-enhanced.exe to register Discord links alongside Yapfast.",
+            "Use Discord(Y).exe to register Discord links alongside Yapfast.",
         ));
     }
     let mut command = vec![program];
@@ -183,7 +183,7 @@ mod windows {
     /// Registers Yapfast's own scheme for this copy, as the installer
     /// does, so a portable copy can be handed `yapfast:` links too.
     fn register_yapfast(root: &Path, ours: &str) -> io::Result<()> {
-        set_string(YAPFAST_PROTOCOL, None, "URL:Yapfast Enhanced Protocol")?;
+        set_string(YAPFAST_PROTOCOL, None, "URL:Discord(Y) Protocol")?;
         set_string(YAPFAST_PROTOCOL, Some("URL Protocol"), "")?;
         let program = super::command(root)?
             .into_iter()

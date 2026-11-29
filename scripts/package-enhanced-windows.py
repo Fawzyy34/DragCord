@@ -120,13 +120,13 @@ def main():
             raise SystemExit("The executable contains a local home path. Rebuild with path remapping.")
     del binary
     reported = subprocess.check_output([str(executable), "--version"], cwd=ROOT).decode("utf-8").strip()
-    if not reported.startswith(f"Yapfast Enhanced v{version} ") or commit[:8] not in reported:
+    if not reported.startswith(f"Discord(Y) v{version} ") or commit[:8] not in reported:
         raise SystemExit("The executable does not identify this source checkout")
 
     args.output = args.output.resolve()
     args.output.mkdir(parents=True, exist_ok=True)
-    base = f"Yapfast-Enhanced-{version}"
-    exe_name = "yapfast-enhanced.exe"
+    base = f"Discord(Y)-{version}"
+    exe_name = "Discord(Y).exe"
     source = args.output / f"{base}-source.zip"
     portable = args.output / f"{base}-windows-x64.zip"
     license_root = Path(os.environ["LK_CUSTOM_WEBRTC"])
@@ -142,12 +142,12 @@ def main():
         shutil.copy2(ROOT / "LICENSE", folder / "LICENSE.txt")
         shutil.copy2(ROOT / "docs/enhanced-windows.md", folder / "README.md")
         shutil.copy2(ROOT / "docs/enhanced-native-source.md", folder / "NATIVE-SOURCE.md")
-        (folder / "yapfast-enhanced-low-memory.cmd").write_text(
-            '@echo off\nsetlocal\nset YAPFAST_LOW_MEMORY_GIFS=1\nstart "" "%~dp0yapfast-enhanced.exe" %*\n',
+        (folder / "Discord(Y)-low-memory.cmd").write_text(
+            '@echo off\nsetlocal\nset YAPFAST_LOW_MEMORY_GIFS=1\nstart "" "%~dp0Discord(Y).exe" %*\n',
             encoding="utf-8", newline="\r\n",
         )
         (folder / "SOURCE.txt").write_text(
-            f"Yapfast Enhanced {version}\nCommit: {commit}\n"
+            f"Discord(Y) {version}\nCommit: {commit}\n"
             f"Corresponding source: {source.name}\nSHA-256: {digest(source_zip)}\n",
             encoding="utf-8",
         )
@@ -178,7 +178,7 @@ def main():
         portable_zip.replace(portable)
     finally:
         shutil.rmtree(work)
-    (args.output / "SHA256SUMS.txt").write_text(
+    (args.output / "Discord(Y)-SHA256SUMS.txt").write_text(
         "".join(f"{digest(path)}  {path.name}\n" for path in (portable, source)),
         encoding="utf-8",
     )
