@@ -15,7 +15,7 @@ use yapfast_discord::{
     ready::PRIVATE,
     service::{Discord, Live, Snapshot, Status, VoiceServer},
     stream::{self, StreamServer},
-    voice::{Call as DiscordCall, live_microphone},
+    voice::{Call as DiscordCall, MOVE_GRACE, live_microphone},
 };
 
 use crate::{
@@ -406,6 +406,10 @@ pub(crate) async fn call(
     });
     // Where this account is, which someone such as a bot may move it from.
     let mut channel = channel.to_owned();
+    let mut joining_session: Option<String> = None;
+    let mut claimed_session: Option<String> = None;
+    let takeover = tokio::time::sleep(MOVE_GRACE);
+    tokio::pin!(takeover);
     let deadline = tokio::time::sleep(Duration::from_secs(35));
     tokio::pin!(deadline);
     let joined = loop {
@@ -430,6 +434,23 @@ pub(crate) async fn call(
             }
             result = &mut joining => break result,
             Ok(event) = live.recv() => match event {
+                Live::VoiceElsewhere { guild: moved, channel: to, session_id }
+                    if moved == guild && session_id.is_some() && session_id == joining_session =>
+                {
+                    if to != channel {
+                        channel = to;
+                        moved_to(state, &discord_states.borrow(), guild, &channel);
+                        snapshots.send_replace(state.clone());
+                    }
+                }
+                // A forced move gets a new voice session just like a takeover;
+                // its voice server update below tells them apart.
+                Live::VoiceElsewhere { guild: moved, session_id: Some(session), .. }
+                    if moved == guild =>
+                {
+                    claimed_session = Some(session);
+                    takeover.as_mut().reset(tokio::time::Instant::now() + MOVE_GRACE);
+                }
                 // Joined on another client meanwhile, which has the call now.
                 Live::VoiceElsewhere { .. } => {
                     tracing::info!("joined voice on another client while the call connected");
@@ -443,12 +464,23 @@ pub(crate) async fn call(
                 // Someone moved this account while it connected, as a bot
                 // does from a channel that makes rooms. The connection under
                 // way would end in Discord's "session is no longer valid".
-                Live::VoiceMoved { guild: moved, server } if moved == guild => {
+                Live::VoiceMoved { guild: moved, channel: to, server } if moved == guild => {
                     tracing::info!("Discord moved the call while it connected");
+                    channel = to;
+                    moved_to(state, &discord_states.borrow(), guild, &channel);
+                    snapshots.send_replace(state.clone());
+                    joining_session = Some(server.session_id.clone());
+                    if claimed_session.as_deref() == Some(&server.session_id) {
+                        claimed_session = None;
+                    }
                     joining = connect(server, guild, channel.clone(), hearing.clone());
                 }
                 _ => {}
             },
+            () = &mut takeover, if claimed_session.is_some() => {
+                tracing::info!("another client took voice while the call connected");
+                return Ok(());
+            }
         }
     };
     let (mut server, mut call) = match joined {
@@ -554,6 +586,11 @@ pub(crate) async fn call(
         let mut ticks = tokio::time::interval(Duration::from_millis(150));
         ticks.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
         let mut volumes = crate::volume::changes();
+        // A forced move and a takeover both mint another voice session. The
+        // move's following voice server update confirms which happened.
+        let mut claimed_session: Option<String> = None;
+        let takeover = tokio::time::sleep(MOVE_GRACE);
+        tokio::pin!(takeover);
         // Alone in a one-to-one call since the last time this became so,
         // and the call ends when `alone_until` comes.
         let mut by_myself = false;
@@ -1033,8 +1070,26 @@ pub(crate) async fn call(
                             soundboard.play(discord, &hearing, &played.sound, played.volume * gain);
                         }
                     }
-                    // Joined on another client, which takes the call over, as
-                    // in Discord. Leaving below sends nothing then.
+                    // Updates from a forced-move session already adopted here
+                    // are still foreign to the gateway session.
+                    Live::VoiceElsewhere { guild: moved, channel: to, session_id }
+                        if moved == guild && session_id.as_deref() == Some(&server.session_id) =>
+                    {
+                        if to != channel {
+                            channel = to;
+                            moved_to(state, &discord_states.borrow(), guild, &channel);
+                            snapshots.send_replace(state.clone());
+                        }
+                    }
+                    Live::VoiceElsewhere { guild: moved, session_id: Some(session), .. }
+                        if moved == guild =>
+                    {
+                        tracing::info!("another session holds this call; waiting for a move");
+                        claimed_session = Some(session);
+                        takeover.as_mut().reset(tokio::time::Instant::now() + MOVE_GRACE);
+                    }
+                    // Joined in another guild on another client, which takes
+                    // this call over. Leaving below sends nothing then.
                     Live::VoiceElsewhere { .. } => {
                         tracing::info!("joined voice on another client; ending the call here");
                         break;
@@ -1080,7 +1135,11 @@ pub(crate) async fn call(
                     }
                     // Discord moved the call to another voice server: the
                     // call carries on there.
-                    Live::VoiceMoved { guild: moved, server: next } if moved == guild => {
+                    Live::VoiceMoved { guild: moved, channel: to, server: next } if moved == guild => {
+                        let moved_session = next.session_id.clone();
+                        channel = to;
+                        moved_to(state, &discord_states.borrow(), guild, &channel);
+                        snapshots.send_replace(state.clone());
                         if next.endpoint != server.endpoint || next.token != server.token || next.session_id != server.session_id {
                             tracing::info!("Discord moved the call to another voice server");
                             match tokio::time::timeout(MOVE_TIMEOUT, call.move_to(&next, &channel)).await {
@@ -1093,6 +1152,9 @@ pub(crate) async fn call(
                                 }
                                 Err(_) => bail!("Discord moved the call to another voice server, which took too long to answer. Join again."),
                             }
+                        }
+                        if claimed_session.as_deref() == Some(&moved_session) {
+                            claimed_session = None;
                         }
                     }
                     // Or a stream this account shares or watches.
@@ -1120,7 +1182,12 @@ pub(crate) async fn call(
                 },
                 Some(reason) = endings.recv() => {
                     tracing::warn!(%reason, "Discord voice disconnected");
-                    bail!("Discord voice disconnected. Join again to reconnect.");
+                    if claimed_session.is_none() {
+                        bail!("Discord voice disconnected. Join again to reconnect.");
+                    }
+                }
+                () = &mut takeover, if claimed_session.is_some() => {
+                    bail!("Another client took the call over. Join again here to take it back.");
                 }
                 // Discord's client says why in the DM, then leaves.
                 () = &mut alone_until, if by_myself => {

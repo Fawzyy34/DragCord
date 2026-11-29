@@ -31,6 +31,7 @@ pub struct Shell {
     runtime: Arc<BackgroundRuntime>,
     /// The preview offers neither starting at sign-in nor Discord's links.
     preview: bool,
+    root: PathBuf,
     instance: Mutex<crate::instance::Instance>,
     tell: OnceLock<Tell>,
     updates: Arc<Mutex<Updating>>,
@@ -66,11 +67,13 @@ impl Shell {
     pub fn new(
         runtime: Arc<BackgroundRuntime>,
         preview: bool,
+        root: PathBuf,
         instance: crate::instance::Instance,
     ) -> Arc<Self> {
         Arc::new(Self {
             runtime,
             preview,
+            root,
             instance: Mutex::new(instance),
             tell: OnceLock::new(),
             updates: Arc::default(),
@@ -123,6 +126,7 @@ fn the_replacement_can_claim_the_folder_before_the_old_process_exits() {
     let shell = Shell::new(
         Arc::new(BackgroundRuntime::new().expect("background workers")),
         false,
+        root.path().to_owned(),
         instance,
     );
     yapfast_iced::Desktop::start(&*shell, Arc::new(|_| {}));
@@ -343,7 +347,7 @@ impl yapfast_iced::Desktop for Shell {
     }
 
     fn set_autostart(&self, mode: Autostart) -> Result<(), String> {
-        crate::autostart::set(mode).map_err(|error| error.to_string())
+        crate::autostart::set(&self.root, mode).map_err(|error| error.to_string())
     }
 
     fn discord_links(&self, root: &Path) -> Option<bool> {

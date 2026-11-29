@@ -32,7 +32,14 @@ pub fn refresh(root: &Path) {
 #[cfg(windows)]
 fn command(root: &Path) -> std::io::Result<Vec<String>> {
     use crate::autostart::path_text;
-    let mut command = vec![path_text(std::env::current_exe()?)?];
+    let program = path_text(std::env::current_exe()?)?;
+    // The upstream client detects its handler with this substring.
+    if program.to_ascii_lowercase().contains("yapfast.exe") {
+        return Err(std::io::Error::other(
+            "Use yapfast-enhanced.exe to register Discord links alongside Yapfast.",
+        ));
+    }
+    let mut command = vec![program];
     let usual = yapfast_core::default_directory().ok();
     if usual.as_deref() != Some(root) {
         command.extend([
@@ -85,11 +92,11 @@ mod windows {
     };
 
     const PROTOCOL: &str = r"Software\Classes\discord";
-    const YAPFAST_PROTOCOL: &str = r"Software\Classes\yapfast";
-    const YAPFAST_COMMAND: &str = r"Software\Classes\yapfast\shell\open\command";
-    const YAPFAST_ICON: &str = r"Software\Classes\yapfast\DefaultIcon";
+    const YAPFAST_PROTOCOL: &str = r"Software\Classes\yapfast-enhanced";
+    const YAPFAST_COMMAND: &str = r"Software\Classes\yapfast-enhanced\shell\open\command";
+    const YAPFAST_ICON: &str = r"Software\Classes\yapfast-enhanced\DefaultIcon";
     const COMMAND: &str = r"Software\Classes\discord\shell\open\command";
-    const BACKUP: &str = r"Software\Yapfast\DiscordProtocol";
+    const BACKUP: &str = r"Software\Yapfast Enhanced\DiscordProtocol";
     const PREVIOUS_COMMAND: &str = "PreviousCommand";
     const HAD_COMMAND: &str = "HadCommand";
     const HAD_URL_PROTOCOL: &str = "HadUrlProtocol";
@@ -106,6 +113,11 @@ mod windows {
         let current = query_string(COMMAND, None);
         match enabled {
             true => {
+                if current.as_deref().is_some_and(official_yapfast) {
+                    return Err(io::Error::other(
+                        "Disable Discord links in Yapfast before enabling them in Enhanced.",
+                    ));
+                }
                 if current.as_deref() != Some(ours.as_str())
                     && !current.as_deref().is_some_and(is_ours)
                 {
@@ -134,18 +146,19 @@ mod windows {
                 set_string(COMMAND, None, &ours)
             }
             false => {
-                if current.as_deref().is_some_and(is_ours) {
-                    match query_string(BACKUP, Some(HAD_COMMAND)).as_deref() {
-                        Some("1") => {
-                            let (previous, kind) =
-                                query_value(BACKUP, Some(PREVIOUS_COMMAND)).unwrap_or_default();
-                            set_value(COMMAND, None, &previous, kind.max(REG_SZ))?;
-                        }
-                        _ => delete_value(COMMAND, None)?,
+                if !current.as_deref().is_some_and(is_ours) {
+                    return Ok(());
+                }
+                match query_string(BACKUP, Some(HAD_COMMAND)).as_deref() {
+                    Some("1") => {
+                        let (previous, kind) =
+                            query_value(BACKUP, Some(PREVIOUS_COMMAND)).unwrap_or_default();
+                        set_value(COMMAND, None, &previous, kind.max(REG_SZ))?;
                     }
-                    if query_string(BACKUP, Some(HAD_URL_PROTOCOL)).as_deref() == Some("0") {
-                        delete_value(PROTOCOL, Some("URL Protocol"))?;
-                    }
+                    _ => delete_value(COMMAND, None)?,
+                }
+                if query_string(BACKUP, Some(HAD_URL_PROTOCOL)).as_deref() == Some("0") {
+                    delete_value(PROTOCOL, Some("URL Protocol"))?;
                 }
                 // SAFETY: the NUL-terminated key path lives through the registry call.
                 match unsafe { RegDeleteKeyW(HKEY_CURRENT_USER, wide(BACKUP).as_ptr()) } {
@@ -170,7 +183,7 @@ mod windows {
     /// Registers Yapfast's own scheme for this copy, as the installer
     /// does, so a portable copy can be handed `yapfast:` links too.
     fn register_yapfast(root: &Path, ours: &str) -> io::Result<()> {
-        set_string(YAPFAST_PROTOCOL, None, "URL:Yapfast Protocol")?;
+        set_string(YAPFAST_PROTOCOL, None, "URL:Yapfast Enhanced Protocol")?;
         set_string(YAPFAST_PROTOCOL, Some("URL Protocol"), "")?;
         let program = super::command(root)?
             .into_iter()
@@ -202,11 +215,13 @@ mod windows {
         line.join(" ")
     }
 
-    /// Whether a registered command runs a Yapfast, wherever it lives,
-    /// with or without `--open-link`, as earlier builds registered it.
+    /// Whether Enhanced registered the handler, including from a moved folder.
     fn is_ours(command: &str) -> bool {
-        let command = command.to_ascii_lowercase();
-        command.contains("yapfast.exe") && command.contains("%1")
+        command.ends_with(" --enhanced-open-link \"%1\"")
+    }
+
+    fn official_yapfast(command: &str) -> bool {
+        command.to_ascii_lowercase().contains("yapfast.exe") && command.contains("%1")
     }
 
     pub(crate) fn set_string(key: &str, name: Option<&str>, value: &str) -> io::Result<()> {
@@ -329,12 +344,17 @@ mod windows {
 
         #[test]
         fn recognises_its_own_registered_command() {
-            assert!(is_ours(r#""C:\Apps\Yapfast\yapfast.exe" --open-link "%1""#));
-            assert!(is_ours(r#""C:\Apps\Yapfast\yapfast.exe" "%1""#));
+            let enhanced =
+                r#""C:\Apps\Yapfast Enhanced\yapfast-enhanced.exe" --enhanced-open-link "%1""#;
+            assert!(is_ours(enhanced));
+            let official = r#""C:\Apps\Yapfast\yapfast.exe" --open-link "%1""#;
+            assert!(!is_ours(official));
+            assert!(official_yapfast(official));
+            assert!(!official_yapfast(enhanced));
             assert!(!is_ours(r#""C:\Apps\Discord\Discord.exe" "%1""#));
             assert_eq!(
-                command_line(&[r"C:\Apps\Yapfast\yapfast.exe".into()]),
-                r#""C:\Apps\Yapfast\yapfast.exe" --open-link "%1""#
+                command_line(&[r"C:\Apps\Yapfast Enhanced\yapfast-enhanced.exe".into()]),
+                enhanced
             );
         }
 

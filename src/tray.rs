@@ -92,11 +92,7 @@ impl Tray {
 /// Yapfast's logo with the Windows taskbar count cut into its corner.
 #[cfg(windows)]
 pub(crate) fn taskbar_badge(size: u32, count: u8) -> Option<crate::icon::Rgba> {
-    let svg = include_str!("../crates/yapfast-iced-kit/icons/logo.svg").replacen(
-        r##"fill="#fff" mask"##,
-        r##"fill="#ffbf47" mask"##,
-        1,
-    );
+    let svg = include_str!("../packaging/icon.svg");
     // Stroked digits stay readable at small sizes and need no font.
     const DIGITS: [&str; 9] = [
         "M2 4L7 0V16M3 16H11",
@@ -119,8 +115,7 @@ pub(crate) fn taskbar_badge(size: u32, count: u8) -> Option<crate::icon::Rgba> {
         r#"<rect x="{left}" y="12" width="{}" height="31" rx="15.5""#,
         90 - left
     );
-    let svg = svg.replacen("</mask>", &format!(r##"{badge} stroke="#000" stroke-width="6"/></mask>"##), 1)
-        .replacen("</svg>", &format!(r##"{badge} fill="#d12c43"/><path transform="translate({x} 18) scale(1.18)" d="{digit}{plus}" fill="none" stroke="#fff" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/></svg>"##), 1);
+    let svg = svg.replacen("</svg>", &format!(r##"{badge} fill="#d12c43" stroke="#202024" stroke-width="3"/><path transform="translate({x} 18) scale(1.18)" d="{digit}{plus}" fill="none" stroke="#fff" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/></svg>"##), 1);
     crate::icon::rasterize(svg.as_bytes(), size)
 }
 

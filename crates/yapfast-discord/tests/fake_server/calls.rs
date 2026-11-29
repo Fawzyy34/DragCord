@@ -774,6 +774,7 @@ async fn calls_and_goes_live() {
         Live::VoiceMoved {
             guild: moved,
             server,
+            ..
         } if moved == guild => Some(server),
         _ => None,
     })
@@ -1274,7 +1275,7 @@ async fn a_call_moves_while_resume_waits_for_an_answer() {
     .await;
     post_control(server, "/_control/voice-move", "");
     let moved = live_where(&mut live, |event| match event {
-        Live::VoiceMoved { guild, server } if guild == fixture.guild => Some(server),
+        Live::VoiceMoved { guild, server, .. } if guild == fixture.guild => Some(server),
         _ => None,
     })
     .await;
@@ -1355,11 +1356,15 @@ async fn a_call_follows_a_move_to_another_voice_server() {
         Live::VoiceMoved {
             guild: moved,
             server,
+            ..
         } if moved == *guild => Some(server),
         _ => None,
     })
     .await;
-    assert_eq!(moved.session_id, assigned.session_id);
+    assert_ne!(
+        moved.session_id, assigned.session_id,
+        "a forced channel move mints a voice session"
+    );
     // The call waited, and carries on there: Bob's tone comes through.
     timeout(WAIT, call.move_to(&moved, &to))
         .await
@@ -1444,6 +1449,7 @@ async fn follows_the_call_across_rooms_and_clients() {
         Live::VoiceMoved {
             guild: moved,
             server,
+            ..
         } if moved == guild => Some(server),
         _ => None,
     })
@@ -1495,7 +1501,7 @@ async fn follows_the_call_across_rooms_and_clients() {
     // sends Discord nothing, which would take her out of that call too.
     post_control(server, "/_control/elsewhere", "");
     live_where(&mut live, |event| match event {
-        Live::VoiceElsewhere { guild: there } if there == guild => Some(()),
+        Live::VoiceElsewhere { guild: there, .. } if there == guild => Some(()),
         _ => None,
     })
     .await;

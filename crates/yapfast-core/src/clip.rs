@@ -11,6 +11,9 @@ use crate::chat::Picture;
 
 /// libvpx's constant quality level: 0 best, 63 smallest.
 const QUALITY: u32 = 36;
+
+/// Maximum simultaneous thumbnail preparations in the low-memory mode.
+pub const LOW_MEMORY_WORKERS: usize = 6;
 /// What shows through a transparent GIF, which VP9 can't keep: the panel's
 /// tone.
 const BACKGROUND: [u8; 3] = [0x2b, 0x2d, 0x31];

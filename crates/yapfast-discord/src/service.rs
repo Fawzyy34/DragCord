@@ -623,17 +623,19 @@ pub enum Live {
         guild: String,
         channel: String,
     },
-    /// This account joined voice in `guild`, or with [`PRIVATE`] a DM call,
-    /// on another client, such as Discord's app on a phone. That takes over
-    /// from a call Yapfast has, which ends without leaving: leaving would end
-    /// the other client's call too.
+    /// This account entered `channel` in `guild`, or with [`PRIVATE`] a DM
+    /// call, on another voice session. Another client takes over that way;
+    /// a forced move looks the same until its voice server update follows.
     VoiceElsewhere {
         guild: String,
+        channel: String,
+        session_id: Option<String>,
     },
-    /// Discord moved this account's call in `guild`, or with [`PRIVATE`] its
-    /// DM call, to another voice server, which the call connects to.
+    /// Discord moved this account's call to `channel` in `guild`, or with
+    /// [`PRIVATE`] its DM call, and named the voice server it connects to.
     VoiceMoved {
         guild: String,
+        channel: String,
         server: VoiceServer,
     },
     /// Discord moved a stream this account shares or watches to another

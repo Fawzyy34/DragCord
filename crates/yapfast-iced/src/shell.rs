@@ -940,9 +940,9 @@ impl App {
             .map(|room| room.mentions)
             .sum();
         match waiting {
-            0 => "Yapfast".to_owned(),
-            1..=99 => format!("({waiting}) Yapfast"),
-            _ => "(99+) Yapfast".to_owned(),
+            0 => yapfast_core::APP_NAME.to_owned(),
+            1..=99 => format!("({waiting}) {}", yapfast_core::APP_NAME),
+            _ => format!("(99+) {}", yapfast_core::APP_NAME),
         }
     }
 

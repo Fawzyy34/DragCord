@@ -1021,8 +1021,10 @@ its desktop client does:
     decoding work. A transparent GIF goes over the panel's tone, as VP9
     keeps no transparency.
 
-  The picture downloads to disk as it comes, so a full-size GIF of tens of
-  megabytes takes no memory, and the thumbnail plays from its file.
+  The picture downloads to disk as it comes, and the thumbnail plays from
+  its file. Two thumbnails can encode at once. With
+  `YAPFAST_LOW_MEMORY_GIFS=1`, up to six missing favourite
+  thumbnails are prepared at once to limit peak memory when the picker fills.
 
 ## Mark Unread and message links
 

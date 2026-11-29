@@ -32,7 +32,9 @@ mod protocol;
 
 /// The window's app ID on Linux, and the name of its desktop entry and
 /// icon; keybinds' portal session goes by it too.
-#[cfg(feature = "desktop")]
+#[cfg(all(feature = "desktop", windows))]
+pub const APP_ID: &str = yapfast_core::APP_ID;
+#[cfg(all(feature = "desktop", not(windows)))]
 pub const APP_ID: &str = "io.github.yapfast.Yapfast";
 #[cfg(feature = "desktop")]
 mod tray;
@@ -427,11 +429,11 @@ fn launch(
         if protocol::SUPPORTED {
             protocol::refresh(&root);
         }
-        autostart::refresh();
+        autostart::refresh(&root);
     }
     yapfast_core::keep_discord_files(&root);
     let runtime = std::sync::Arc::new(runtime);
-    let shell = desktop::Shell::new(runtime.clone(), preview, instance);
+    let shell = desktop::Shell::new(runtime.clone(), preview, root.clone(), instance);
     let ran = yapfast_iced::run(
         runtime,
         root,
@@ -500,7 +502,7 @@ fn flag_argument(arguments: &mut Vec<String>, flag: &str) -> bool {
 
 /// Comes before the link a desktop hands Yapfast, as its registrations
 /// write it: `yapfast --open-link LINK`.
-const OPEN_LINK: &str = "--open-link";
+const OPEN_LINK: &str = "--enhanced-open-link";
 
 /// Gives `discord:` back to the app that had it; the uninstaller runs it.
 #[cfg(feature = "desktop")]
@@ -513,7 +515,10 @@ const RELEASE_DISCORD_LINKS: &str = "--release-discord-links";
 /// goes too, `Err` holding how many were refused. Without a link, as a
 /// desktop entry's `%u` is when the menu starts it, there's none.
 fn handed_link(arguments: &mut Vec<String>) -> Result<Option<String>, usize> {
-    let Some(index) = arguments.iter().position(|argument| argument == OPEN_LINK) else {
+    let Some(index) = arguments
+        .iter()
+        .position(|argument| matches!(argument.as_str(), OPEN_LINK | "--open-link"))
+    else {
         return Ok(None);
     };
     let mut handed = arguments.split_off(index);
@@ -531,7 +536,9 @@ fn link_arguments(arguments: &mut Vec<String>) -> Vec<String> {
     arguments
         .extract_if(.., |argument| {
             argument.split_once(':').is_some_and(|(scheme, _)| {
-                scheme.eq_ignore_ascii_case("discord") || scheme.eq_ignore_ascii_case("yapfast")
+                scheme.eq_ignore_ascii_case("discord")
+                    || scheme.eq_ignore_ascii_case("yapfast")
+                    || scheme.eq_ignore_ascii_case("yapfast-enhanced")
             }) || written_link(argument).is_some()
         })
         .collect()
@@ -540,7 +547,12 @@ fn link_arguments(arguments: &mut Vec<String>) -> Vec<String> {
 /// A link as one word, when it names a place this Yapfast can open.
 fn written_link(link: &str) -> Option<String> {
     #[cfg(feature = "desktop")]
-    return yapfast_core::discord::discord_link(link);
+    return match link.split_once(':') {
+        Some((scheme, path)) if scheme.eq_ignore_ascii_case("yapfast-enhanced") => {
+            yapfast_core::discord::discord_link(&format!("yapfast:{path}"))
+        }
+        _ => yapfast_core::discord::discord_link(link),
+    };
     #[cfg(not(feature = "desktop"))]
     {
         let _ = link;
@@ -693,5 +705,9 @@ mod tests {
             Some("https://discord.com/channels/10/11?a%20b")
         );
         assert_eq!(written_link("discord://-/settings/account"), None);
+        assert_eq!(
+            written_link("YAPFAST-ENHANCED://channels/10/11"),
+            written_link("yapfast://channels/10/11")
+        );
     }
 }

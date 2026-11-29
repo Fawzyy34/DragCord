@@ -421,8 +421,9 @@ colours, not their names for UI parts, so each mapping is Yapfast's:
 Bonfire maps Discord's Dark theme from the CSS variables of its web client
 (`.theme-dark` with `.theme-darker`, which is what its settings call Dark;
 `.theme-dark` alone is Ash, `.theme-midnight` Onyx), read from the public
-bundle: the rail and sidebar are `--background-base-lowest` (#121214), the chat
-`--background-base-lower` (#1a1a1e), the account panel and composer
+  bundle. In Enhanced, the rail (#101011), sidebar (#141416), chat and
+  call stage (#1b1b1e) use the charcoal tones of Discord's desktop Dark
+  appearance. The account panel and composer use
 `--background-base-low` (#202024), raised surfaces and the tooltip
 `--background-surface-high` (#242429), text `--text-default`, muted
 `--text-muted`, links `--text-link`, the accent
@@ -431,7 +432,8 @@ on it), red `--control-critical-primary-background-default` (#d22d39), live
 `--status-positive`, and hovers, selections, lines and secondary buttons the
 `--interactive-background-*`, `--border-subtle` and
 `--control-secondary-background-*` washes laid over their grounds. It carries
-no Discord name or logo.
+  no logo of its own. The Enhanced desktop icon uses the white Clyde symbol
+  from Discord's brand assets with its own small Y badge.
 
 A few things that Discord's client draws off its palette, Bonfire draws in
 the inks measured from it (`Theme::bonfire` in the core, `bonfire` on the

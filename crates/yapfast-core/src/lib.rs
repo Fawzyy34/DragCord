@@ -109,9 +109,13 @@ pub fn init_tls() -> anyhow::Result<()> {
         .map_err(|_| anyhow::anyhow!("could not initialize the TLS provider"))
 }
 
-/// Where Yapfast keeps its sessions and local settings unless given --data-dir.
+/// The fork's display name and desktop integration identifier.
+pub const APP_NAME: &str = "Yapfast Enhanced";
+pub const APP_ID: &str = "io.github.yapfast.YapfastEnhanced";
+
+/// Where Yapfast Enhanced keeps its sessions and local settings unless given --data-dir.
 pub fn default_directory() -> anyhow::Result<std::path::PathBuf> {
-    directories::ProjectDirs::from("io.github", "yapfast", "Yapfast")
+    directories::ProjectDirs::from("io.github", "yapfast", APP_NAME)
         .map(|dirs| dirs.data_local_dir().to_owned())
         .context("could not find an application data directory; pass --data-dir")
 }

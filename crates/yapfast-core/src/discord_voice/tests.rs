@@ -143,6 +143,85 @@ async fn a_call_that_cant_connect_says_why() {
     );
 }
 
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "needs testing/fake_discord.ts and YAPFAST_DISCORD_TEST_SERVER"]
+async fn a_forced_channel_move_stays_connected_and_leaves_cleanly() {
+    assert!(
+        yapfast_discord::client::test_server().is_some(),
+        "set YAPFAST_DISCORD_TEST_SERVER to the fake Discord"
+    );
+    let _alone = CALLS.lock().await;
+    let _ = rustls::crypto::aws_lc_rs::default_provider().install_default();
+    let discord = Discord::start(yapfast_discord::token::load().unwrap()).unwrap();
+    let mut online = discord.snapshots();
+    tokio::time::timeout(
+        Duration::from_secs(10),
+        online.wait_for(|snapshot| snapshot.status == Status::Online),
+    )
+    .await
+    .expect("the fake Discord answers")
+    .unwrap();
+    const GUILD: &str = "1400000000000000100";
+    const LOUNGE: &str = "1400000000000000103";
+    const ROOM: &str = "1400000000000000105";
+    let (commands, mut received) = mpsc::unbounded_channel();
+    let (snapshots, mut states) = watch::channel(State::default());
+    let mut state = State::default();
+    let call = call(
+        &discord,
+        GUILD,
+        LOUNGE,
+        &mut state,
+        &mut received,
+        &snapshots,
+        None,
+    );
+    let steps = async {
+        tokio::time::timeout(
+            Duration::from_secs(20),
+            states.wait_for(|state| state.phase == Phase::Connected),
+        )
+        .await
+        .expect("the call connects")
+        .unwrap();
+        assert!(
+            control(&format!("/_control/voice-move?channel={ROOM}"))
+                .await
+                .contains("moved Alice")
+        );
+        let room = crate::discord::room_id(GUILD, ROOM);
+        tokio::time::timeout(
+            Duration::from_secs(10),
+            states.wait_for(|state| {
+                state.phase == Phase::Connected && state.room.as_ref() == Some(&room)
+            }),
+        )
+        .await
+        .expect("the call follows the forced move")
+        .unwrap();
+        commands.send(Command::Leave).unwrap();
+    };
+    tokio::pin!(call);
+    tokio::select! {
+        ended = &mut call => panic!("the move ended the call: {ended:?}"),
+        () = steps => {}
+    }
+    call.await.unwrap();
+    tokio::time::timeout(
+        Duration::from_secs(5),
+        online.wait_for(|snapshot| {
+            !snapshot.voice.get(ROOM).is_some_and(|members| {
+                members
+                    .iter()
+                    .any(|member| member.user_id == snapshot.user_id.as_deref().unwrap_or_default())
+            })
+        }),
+    )
+    .await
+    .expect("leaving clears the moved voice state")
+    .unwrap();
+}
+
 /// Discord's client keeps the user's own mute apart from deafening:
 /// undeafening gives the microphone back to one who wasn't muted, leaves
 /// one who was, and a call joined deafened and unmuted starts talking once

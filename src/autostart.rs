@@ -3,7 +3,7 @@
 //! the setting, so one turned off in Task Manager, or a deleted file, shows as
 //! off in Settings too. The tray mode adds the `--background` argument.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use yapfast_iced::Autostart;
 
@@ -13,7 +13,7 @@ pub const SUPPORTED: bool = cfg!(any(target_os = "linux", windows));
 /// The name the entry goes by: the Run key's value, and the Inno Setup
 /// installer's, which writes the same one.
 #[cfg(windows)]
-const NAME: &str = "Yapfast";
+const NAME: &str = yapfast_core::APP_NAME;
 
 /// How Yapfast starts when the person signs in.
 pub fn mode() -> Autostart {
@@ -21,40 +21,66 @@ pub fn mode() -> Autostart {
 }
 
 /// Changes how Yapfast starts at sign-in.
-pub fn set(mode: Autostart) -> std::io::Result<()> {
+pub fn set(root: &Path, mode: Autostart) -> std::io::Result<()> {
     match mode {
         Autostart::Off => platform::remove(),
-        Autostart::Window | Autostart::Tray => platform::write(&command(mode)?),
+        Autostart::Window | Autostart::Tray => platform::write(&command(root, mode)?),
     }
 }
 
 /// Points an entry at this Yapfast, after its folder moved or an update.
-pub fn refresh() {
+pub fn refresh(root: &Path) {
     let mode = mode();
     if mode != Autostart::Off
-        && let Err(error) = set(mode)
+        && let Err(error) = set(root, mode)
     {
         tracing::warn!(%error, "could not update starting at sign-in");
     }
 }
 
 /// What starts Yapfast with the data folder this one uses.
-fn command(mode: Autostart) -> std::io::Result<Vec<String>> {
+fn command(root: &Path, mode: Autostart) -> std::io::Result<Vec<String>> {
     let program = std::env::current_exe()?;
     #[cfg(target_os = "linux")]
     let program = crate::desktop_entry::appimage(&program).unwrap_or(program);
+    let default_root = yapfast_core::default_directory().ok();
+    command_for(program, root, default_root.as_deref(), mode)
+}
+
+fn command_for(
+    program: PathBuf,
+    root: &Path,
+    default_root: Option<&Path>,
+    mode: Autostart,
+) -> std::io::Result<Vec<String>> {
     let mut command = vec![path_text(program)?];
     if mode == Autostart::Tray {
         command.push("--background".to_owned());
     }
-    let mut arguments = std::env::args_os().skip(1);
-    if arguments.any(|argument| argument == "--data-dir")
-        && let Some(folder) = arguments.next()
-    {
-        let folder = std::path::absolute(folder)?;
+    if Some(root) != default_root {
+        let folder = std::path::absolute(root)?;
         command.extend(["--data-dir".to_owned(), path_text(folder)?]);
     }
     Ok(command)
+}
+
+#[test]
+fn autostart_keeps_the_validated_profile_and_mode() {
+    let default = std::env::temp_dir().join("enhanced-default");
+    let selected = std::env::temp_dir().join("enhanced selected");
+    assert_eq!(
+        command_for(
+            "yapfast".into(),
+            &default,
+            Some(&default),
+            Autostart::Window
+        )
+        .unwrap(),
+        ["yapfast"]
+    );
+    let tray = command_for("yapfast".into(), &selected, Some(&default), Autostart::Tray).unwrap();
+    assert_eq!(&tray[..3], ["yapfast", "--background", "--data-dir"]);
+    assert_eq!(Path::new(&tray[3]), selected);
 }
 
 /// The startup entries we write put the optional tray flag immediately

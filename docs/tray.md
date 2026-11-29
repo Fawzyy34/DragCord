@@ -78,9 +78,9 @@ registry and starts no process.
 
 - **Windows**: the switch is the current user's
   `Software\Classes\discord` command. The one there before is kept, in its
-  own registry type, under `Software\Yapfast\DiscordProtocol`. The installer
-  registers only `yapfast://`; uninstalling runs `yapfast.exe
-  --release-discord-links`, which gives `discord://` back, and removes the key.
+  own registry type, under `Software\Yapfast Enhanced\DiscordProtocol`.
+  Enhanced registers `yapfast-enhanced://` and restores the previous handler
+  when its Discord links option is turned off.
 - **Linux**: the switch is the person's own `mimeapps.list`, in
   `$XDG_CONFIG_HOME` or `~/.config`, and it's on while its
   `[Default Applications]` name Yapfast's entry first for
@@ -102,7 +102,7 @@ when your computer starts up" starts Yapfast when the person signs in to their
 computer (`src/autostart.rs`), and "Start Yapfast minimized", greyed out while
 the first is off, adds `--background`. The entry is the setting, not
 `layout.json`: on Windows a value named
-`Yapfast` in `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`, on Linux
+`Yapfast Enhanced` in `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`, on Linux
 `io.github.yapfast.Yapfast.desktop` in `$XDG_CONFIG_HOME/autostart`. Each
 window reads it, so turning Yapfast off in Task Manager's Startup apps (an odd
 first byte in `Explorer\StartupApproved\Run`), or a desktop setting

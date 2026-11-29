@@ -19,7 +19,7 @@
 use std::{collections::HashSet, time::Duration};
 
 use iced::{
-    Alignment, Element, Length, Point, Subscription, Task,
+    Alignment, Element, Length, Point, Rectangle, Size, Subscription, Task,
     widget::{container, operation, row, scrollable::AbsoluteOffset},
 };
 use yapfast_core::application::Action;
@@ -61,7 +61,8 @@ pub struct Arranging {
     /// The dragged row's place, and where on it it was pressed.
     pub dragged: usize,
     grab: f32,
-    /// The pointer's height in the window.
+    /// The pointer in the window.
+    x: f32,
     y: f32,
     /// The place the pointer is over.
     pub hovered: Option<usize>,
@@ -180,6 +181,7 @@ pub fn update(app: &mut App, event: Event) -> Task<Message> {
         }
         Event::At(at) => {
             if let Some(arranging) = &mut app.sidebar.arranging {
+                arranging.x = at.x;
                 arranging.y = at.y;
             }
             if let Some(moving) = &mut app.sidebar.moving_person {
@@ -189,15 +191,10 @@ pub fn update(app: &mut App, event: Event) -> Task<Message> {
         Event::Drop if app.sidebar.moving_person.is_some() => return finish_moving(app),
         Event::Drop => return finish_arranging(app),
         Event::Scroll => {
-            let Some(y) = drag_y(app) else {
+            let Some(at) = drag_at(app) else {
                 return Task::none();
             };
-            let (top, bottom) = side_list_span(app);
-            let by = if y < top + EDGE {
-                -STEP
-            } else if y > bottom - EDGE {
-                STEP
-            } else {
+            let Some(by) = scroll_step(at, side_list_bounds(app)) else {
                 return Task::none();
             };
             return operation::scroll_by(sidebar::LIST, AbsoluteOffset { x: 0.0, y: by });
@@ -252,6 +249,7 @@ fn start_arranging(app: &mut App, place: usize, grab: f32) -> Task<Message> {
     app.sidebar.arranging = Some(Arranging {
         dragged: place,
         grab,
+        x: app.pressed.get().x,
         y: app.pressed.get().y,
         hovered: Some(place),
         droppable,
@@ -354,12 +352,7 @@ fn finish_moving(app: &mut App) -> Task<Message> {
     let Some(moving) = app.sidebar.moving_person.take() else {
         return Task::none();
     };
-    let (top, bottom) = side_list_span(app);
-    let package = app.themes.package_layout(&app.theme.id);
-    let left = crate::conversation::sidebar_left(package, app.themes.chrome(&app.theme.id))
-        + app.themes.glass_gap(&app.theme.id);
-    let within = (left..left + sidebar::width(&app.layout, &app.theme)).contains(&moving.at.x)
-        && (top..bottom).contains(&moving.at.y);
+    let within = side_list_contains(side_list_bounds(app), moving.at);
     let action = moving
         .hovered
         .filter(|room| within && moving.targets.contains(room))
@@ -373,23 +366,26 @@ fn finish_moving(app: &mut App) -> Task<Message> {
     }
 }
 
-/// The pointer's height in the window while a drag is on.
-fn drag_y(app: &App) -> Option<f32> {
+/// The pointer in the window while a drag is on.
+fn drag_at(app: &App) -> Option<Point> {
     app.sidebar
         .arranging
         .as_ref()
-        .map(|arranging| arranging.y)
-        .or(app.sidebar.moving_person.as_ref().map(|moving| moving.at.y))
+        .map(|arranging| Point::new(arranging.x, arranging.y))
+        .or(app.sidebar.moving_person.as_ref().map(|moving| moving.at))
 }
 
 /// The pointer's moves and the button's release while a drag is on,
 /// Escape while someone is dragged, and the list's scrolling while
 /// it's near an end.
 pub fn arrange_subscription(app: &App) -> Option<Subscription<Message>> {
-    let y = drag_y(app)?;
+    let at = drag_at(app)?;
     let follow = iced::event::listen_with(|event, _, _| match event {
         iced::Event::Mouse(iced::mouse::Event::CursorMoved { position }) => {
             Some(message(Event::At(position)))
+        }
+        iced::Event::Mouse(iced::mouse::Event::CursorLeft) => {
+            Some(message(Event::At(Point::new(-1.0, -1.0))))
         }
         iced::Event::Mouse(iced::mouse::Event::ButtonReleased(iced::mouse::Button::Left)) => {
             Some(message(Event::Drop))
@@ -400,8 +396,7 @@ pub fn arrange_subscription(app: &App) -> Option<Subscription<Message>> {
         }) => Some(message(Event::Cancel)),
         _ => None,
     });
-    let (top, bottom) = side_list_span(app);
-    if y < top + EDGE || y > bottom - EDGE {
+    if scroll_step(at, side_list_bounds(app)).is_some() {
         let scroll = iced::time::every(EVERY).map(|_| message(Event::Scroll));
         return Some(Subscription::batch([follow, scroll]));
     }
@@ -413,6 +408,36 @@ pub fn arrange_subscription(app: &App) -> Option<Subscription<Message>> {
 fn side_list_span(app: &App) -> (f32, f32) {
     app.sidebar
         .list_span(app.shell.frame.height - app.window.height)
+}
+
+/// The part of the sidebar list where a drag may scroll or be dropped.
+fn side_list_bounds(app: &App) -> Rectangle {
+    let (top, bottom) = side_list_span(app);
+    let package = app.themes.package_layout(&app.theme.id);
+    let left = crate::conversation::sidebar_left(package, app.themes.chrome(&app.theme.id))
+        + app.themes.glass_gap(&app.theme.id);
+    Rectangle::new(
+        Point::new(left, top),
+        Size::new(sidebar::width(&app.layout, &app.theme), bottom - top),
+    )
+}
+
+/// The auto-scroll direction for a pointer within the list's edge band.
+fn scroll_step(at: Point, list: Rectangle) -> Option<f32> {
+    if !side_list_contains(list, at) {
+        return None;
+    }
+    if at.y < list.y + EDGE {
+        Some(-STEP)
+    } else if at.y > list.y + list.height - EDGE {
+        Some(STEP)
+    } else {
+        None
+    }
+}
+
+fn side_list_contains(list: Rectangle, at: Point) -> bool {
+    (list.x..list.x + list.width).contains(&at.x) && (list.y..list.y + list.height).contains(&at.y)
 }
 
 impl<'a> crate::sidebar::View<'a> {
@@ -512,5 +537,23 @@ impl<'a> crate::sidebar::View<'a> {
             .style(move |_| rounded(ground, radius));
         let (top, _) = self.s.list_span(self.cx.above);
         Some((ghost.into(), arranging.y - top - arranging.grab))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use iced::{Point, Rectangle, Size};
+
+    #[test]
+    fn a_drag_outside_the_sidebar_list_does_not_auto_scroll_it() {
+        let list = Rectangle::with_size(Size::new(300.0, 400.0));
+
+        assert_eq!(
+            super::scroll_step(Point::new(150.0, 20.0), list),
+            Some(-super::STEP)
+        );
+        assert_eq!(super::scroll_step(Point::new(301.0, 20.0), list), None);
+        assert_eq!(super::scroll_step(Point::new(150.0, -1.0), list), None);
+        assert_eq!(super::scroll_step(Point::new(150.0, 400.0), list), None);
     }
 }

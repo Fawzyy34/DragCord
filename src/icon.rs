@@ -126,8 +126,8 @@ impl Artwork {
             Self::Default => rasterize(svg.as_bytes(), size),
             Self::Theme(theme) => {
                 let svg = svg
-                    .replace("#ffbf47", &format!("#{:06x}", theme.accent.rgb_part()))
-                    .replace("#1d1607", &format!("#{:06x}", theme.on_accent.rgb_part()));
+                    .replace("#5865f2", &format!("#{:06x}", theme.accent.rgb_part()))
+                    .replace("#ffffff", &format!("#{:06x}", theme.on_accent.rgb_part()));
                 rasterize(svg.as_bytes(), size)
             }
             Self::Custom(image) => Some(rgba(scale(image, size))),
@@ -136,7 +136,18 @@ impl Artwork {
 
     pub fn tray(&self, size: u32, unread: bool) -> Option<Rgba> {
         let accent = match self {
-            Self::Default => 0xffbf47,
+            Self::Default => {
+                let svg = include_str!("../packaging/icon.svg");
+                if unread {
+                    let svg = svg.replacen(
+                        "</svg>",
+                        r##"<circle cx="82" cy="20" r="11" fill="#f0545e" stroke="#202024" stroke-width="4"/></svg>"##,
+                        1,
+                    );
+                    return rasterize(svg.as_bytes(), size);
+                }
+                return rasterize(svg.as_bytes(), size);
+            }
             Self::Theme(theme) => theme.accent.rgb_part(),
             Self::Custom(image) => {
                 let mut pixels = scale(image, size);

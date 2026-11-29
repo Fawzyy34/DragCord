@@ -40,6 +40,13 @@ wait expires. A stream moves the same way, with a new `STREAM_CREATE` and
 `STREAM_SERVER_UPDATE`: sharing sends to the new server, after waiting up to
 five seconds for it when the old connection ends, and watching connects again.
 
+A moderator or bot moving this account to another channel also gives it a new
+voice session. Until that session's `VOICE_SERVER_UPDATE` arrives it looks like
+another client taking the call over, so Yapfast waits for the update. The
+confirmed move carries its channel and becomes this client's voice state; this
+keeps rapid moves paired with their servers and lets a later leave clear the
+call. Without the confirming update, Yapfast yields to the other client.
+
 A join that fails says why in the dock. Discord's gateway errors are
 sentences of their own ("Discord disconnected while joining voice."); a
 voice server that fails says the step: "Couldn't connect to Discord voice:

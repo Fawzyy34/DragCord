@@ -3738,7 +3738,9 @@ function makeRoom(ws: Socket) {
     roomMade = true;
     dispatch("CHANNEL_CREATE", guild().channels.find((made) => made.id === ALICES_ROOM));
   }
-  voice.get(ALICE)!.channel = ALICES_ROOM;
+  const state = voice.get(ALICE)!;
+  state.channel = ALICES_ROOM;
+  state.session = `${ws.data.session}:voice-move:${++forcedVoiceSessions}`;
   announce(ALICE);
   voiceToken = MOVED_VOICE_TOKEN;
   send(ws, 0, { guild_id: GUILD, token: MOVED_VOICE_TOKEN, endpoint: voiceEndpoint(ws) }, "VOICE_SERVER_UPDATE");
@@ -3874,6 +3876,8 @@ const voiceSockets = new Set<Socket>();
 /** The token Alice's voice session holds now: a connection identifying
  *  with the one before is no longer valid, as on Discord. */
 let voiceToken = VOICE_TOKEN;
+/** Distinguishes the new voice session each forced channel move mints. */
+let forcedVoiceSessions = 0;
 /** Whether POST /_control/voice-discovery?off has the voice server ignore
  *  address discovery. */
 let discoveryOff = false;
@@ -9395,10 +9399,11 @@ const server = Bun.serve<SocketData>({
       // with 4014, and the new one is named 40 ms later.
       const state = voice.get(ALICE);
       if (!state?.guild) return new Response("Alice isn't in a server's voice channel\n", { status: 409 });
+      const gatewaySession = state.session.split(":voice-move:", 1)[0]!;
       const name = () => {
         voiceToken = MOVED_VOICE_TOKEN;
         for (const ws of sockets) {
-          if (ws.data.session !== state.session) continue;
+          if (ws.data.session !== gatewaySession) continue;
           send(ws, 0, { guild_id: state.guild, token: MOVED_VOICE_TOKEN, endpoint: voiceEndpoint(ws) }, "VOICE_SERVER_UPDATE");
         }
       };
@@ -9408,6 +9413,7 @@ const server = Bun.serve<SocketData>({
         return new Response("moved Alice's call\n");
       }
       state.channel = to;
+      state.session = `${gatewaySession}:voice-move:${++forcedVoiceSessions}`;
       announce(ALICE);
       for (const ws of voiceSockets) if (!ws.data.stream && ws.data.callKey) ws.close(4014, "Disconnected.");
       setTimeout(name, 40);

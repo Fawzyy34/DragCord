@@ -2,7 +2,7 @@
 //! and settings, kept current from dispatched events.
 
 use std::{
-    collections::{HashMap, HashSet},
+    collections::{HashMap, HashSet, VecDeque},
     hash::{DefaultHasher, Hash, Hasher},
     sync::{Arc, RwLock},
 };
@@ -94,6 +94,12 @@ struct VoiceEntry {
     channel: String,
     /// The voice session, which a stream connection reuses.
     session: Option<String>,
+    /// This gateway's voice state, including a forced move confirmed by its
+    /// following voice server update.
+    here: bool,
+    /// A different session reached from one known to be here, awaiting the
+    /// voice server update that distinguishes a move from a takeover.
+    moving: bool,
     /// Muted and deafened by themselves, and by the server.
     muted: bool,
     deafened: bool,
@@ -130,6 +136,8 @@ pub(super) struct Tracker {
     /// Where each user is in voice, by server and user id; DM and group DM
     /// calls go under [`PRIVATE`].
     voice: HashMap<(String, String), VoiceEntry>,
+    /// Forced moves whose voice states arrived before their voice servers.
+    voice_moves: HashMap<String, VecDeque<(String, String)>>,
     /// When each busy server voice channel's session started, in Unix
     /// seconds, by channel id; shared with snapshots while it stays the
     /// same.
@@ -236,6 +244,7 @@ impl Tracker {
             kept: Kept::default(),
             names,
             voice: HashMap::new(),
+            voice_moves: HashMap::new(),
             voice_started: Arc::default(),
             calls: HashMap::new(),
             my_roles: HashMap::new(),
@@ -1035,24 +1044,53 @@ impl Tracker {
 
     /// Where a call or stream this account is in went, from a server update
     /// that no join or stream waited for: Discord moved it to another server.
-    pub(super) fn moved(&self, event: &Event, data: &Value) -> Option<Live> {
+    pub(super) fn moved(&mut self, event: &Event, data: &Value) -> Option<Live> {
         // The endpoint is null while Discord is still allocating a server.
         let (token, endpoint) = (data["token"].as_str()?, data["endpoint"].as_str()?);
         match event {
             Event::VoiceServerUpdate => {
                 let guild = data["guild_id"].as_str().unwrap_or(PRIVATE);
-                let entry = self.voice.get(&(guild.to_owned(), self.me.clone()))?;
-                // A DM call's update names its channel instead.
-                if (guild == PRIVATE && data["channel_id"] != entry.channel.as_str())
-                    || self.elsewhere(entry)
+                let key = (guild.to_owned(), self.me.clone());
+                let queued = self
+                    .voice_moves
+                    .get(guild)
+                    .and_then(|moves| moves.front())
+                    .filter(|(channel, _)| {
+                        guild != PRIVATE || data["channel_id"] == channel.as_str()
+                    })
+                    .cloned();
+                let (channel, session_id) = match queued {
+                    Some(moved) => {
+                        let moves = self.voice_moves.get_mut(guild)?;
+                        moves.pop_front();
+                        moved
+                    }
+                    None => {
+                        let entry = self.voice.get(&key)?;
+                        if !entry.here
+                            || (guild == PRIVATE && data["channel_id"] != entry.channel.as_str())
+                        {
+                            return None;
+                        }
+                        (entry.channel.clone(), entry.session.clone()?)
+                    }
+                };
+                if self.voice_moves.get(guild).is_some_and(VecDeque::is_empty) {
+                    self.voice_moves.remove(guild);
+                }
+                if let Some(entry) = self.voice.get_mut(&key)
+                    && entry.channel == channel
+                    && entry.session.as_deref() == Some(&session_id)
                 {
-                    return None;
+                    entry.here = true;
+                    entry.moving = false;
                 }
                 Some(Live::VoiceMoved {
                     guild: guild.to_owned(),
+                    channel,
                     server: VoiceServer {
                         user_id: self.me.clone(),
-                        session_id: entry.session.clone()?,
+                        session_id,
                         token: token.to_owned(),
                         endpoint: endpoint.to_owned(),
                     },
@@ -1112,7 +1150,7 @@ impl Tracker {
 
     /// Whether a voice state of this account is another client's.
     fn elsewhere(&self, entry: &VoiceEntry) -> bool {
-        self.session.is_some() && entry.session.is_some() && entry.session != self.session
+        !entry.here
     }
 
     fn voice_state(&mut self, guild: &str, state: &Value) {
@@ -1122,12 +1160,42 @@ impl Tracker {
         let key = (guild.to_owned(), user.to_owned());
         match state["channel_id"].as_str() {
             Some(channel) => {
+                let session = state["session_id"].as_str().map(str::to_owned);
+                let own = user == self.me;
+                let same = self
+                    .voice
+                    .get(&key)
+                    .is_some_and(|entry| entry.channel == channel && entry.session == session);
+                let here = own
+                    && (self.session.is_none()
+                        || session.is_none()
+                        || session == self.session
+                        || (same && self.voice.get(&key).is_some_and(|entry| entry.here)));
+                let moving = own
+                    && !here
+                    && self
+                        .voice
+                        .get(&key)
+                        .is_some_and(|entry| entry.here || entry.moving);
+                if own && here && !same {
+                    self.voice_moves.remove(guild);
+                } else if moving
+                    && !same
+                    && let Some(session) = &session
+                {
+                    self.voice_moves
+                        .entry(guild.to_owned())
+                        .or_default()
+                        .push_back((channel.to_owned(), session.clone()));
+                }
                 let flag = |name: &str| state[name].as_bool().unwrap_or(false);
                 self.voice.insert(
                     key,
                     VoiceEntry {
                         channel: channel.to_owned(),
-                        session: state["session_id"].as_str().map(str::to_owned),
+                        session,
+                        here,
+                        moving,
                         muted: flag("self_mute"),
                         deafened: flag("self_deaf"),
                         server_muted: flag("mute"),
@@ -1140,6 +1208,9 @@ impl Tracker {
             }
             None => {
                 self.voice.remove(&key);
+                if user == self.me {
+                    self.voice_moves.remove(guild);
+                }
             }
         }
     }
@@ -2533,6 +2604,70 @@ mod tests {
     }
 
     #[test]
+    fn a_confirmed_forced_move_is_here_and_names_its_channel() {
+        let ready = json!({"session_id": "here", "user": {"id": "1", "username": "me"}});
+        let mut tracker = Tracker::from_ready("1".into(), &ready, Default::default());
+        tracker.apply(
+            &Event::VoiceStateUpdate,
+            &json!({"guild_id": "10", "user_id": "1", "channel_id": "11", "session_id": "here"}),
+        );
+        tracker.apply(
+            &Event::VoiceStateUpdate,
+            &json!({"guild_id": "10", "user_id": "1", "channel_id": "12", "session_id": "moved"}),
+        );
+        assert!(!tracker.in_voice_here("10"), "the move is unconfirmed");
+
+        let update = json!({"guild_id": "10", "token": "t", "endpoint": "e"});
+        let Some(Live::VoiceMoved {
+            guild,
+            channel,
+            server,
+        }) = tracker.moved(&Event::VoiceServerUpdate, &update)
+        else {
+            panic!("the voice server confirms the forced move");
+        };
+        assert_eq!((guild.as_str(), channel.as_str()), ("10", "12"));
+        assert_eq!(server.session_id, "moved");
+        assert!(tracker.in_voice_here("10"), "a clean leave must end it");
+    }
+
+    #[test]
+    fn rapid_forced_moves_pair_each_server_with_its_voice_state() {
+        let ready = json!({"session_id": "here", "user": {"id": "1", "username": "me"}});
+        let mut tracker = Tracker::from_ready("1".into(), &ready, Default::default());
+        for (channel, session) in [("11", "here"), ("12", "first"), ("13", "second")] {
+            tracker.apply(
+                &Event::VoiceStateUpdate,
+                &json!({"guild_id": "10", "user_id": "1", "channel_id": channel, "session_id": session}),
+            );
+        }
+
+        let moved = |tracker: &mut Tracker, token: &str| {
+            let update = json!({"guild_id": "10", "token": token, "endpoint": "e"});
+            let Some(Live::VoiceMoved {
+                channel, server, ..
+            }) = tracker.moved(&Event::VoiceServerUpdate, &update)
+            else {
+                panic!("the queued move has a server");
+            };
+            (channel, server.session_id, server.token)
+        };
+        assert_eq!(
+            moved(&mut tracker, "first-token"),
+            ("12".into(), "first".into(), "first-token".into())
+        );
+        assert!(
+            !tracker.in_voice_here("10"),
+            "the latest move is not confirmed by the first server update"
+        );
+        assert_eq!(
+            moved(&mut tracker, "second-token"),
+            ("13".into(), "second".into(), "second-token".into())
+        );
+        assert!(tracker.in_voice_here("10"));
+    }
+
+    #[test]
     fn tracks_dm_calls_and_whom_they_ring() {
         let ready = json!({
             "user": {"id": "1", "username": "me"},
@@ -2974,7 +3109,7 @@ mod tests {
             &Event::VoiceStateUpdate,
             &json!({"guild_id": "10", "user_id": "1", "channel_id": "11", "session_id": "s"}),
         );
-        let Some(Live::VoiceMoved { guild, server }) =
+        let Some(Live::VoiceMoved { guild, server, .. }) =
             tracker.moved(&Event::VoiceServerUpdate, &update)
         else {
             panic!("the call moved");

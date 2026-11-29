@@ -17,9 +17,10 @@ use crate::build_info::Channel;
 pub mod install;
 pub mod signature;
 
-/// Where Yapfast's releases are listed. Thirty reach the newest stable release
-/// behind a run of nightlies.
-const RELEASES: &str = "https://api.github.com/repos/yapfast/yapfast/releases?per_page=30";
+/// The fork can enable an update feed after it has a signed release channel.
+const RELEASES: Option<&str> = None;
+pub(crate) const MANUAL_UPDATE: &str =
+    "Install Yapfast Enhanced updates from the Enhanced portable release.";
 
 /// Where a release's page is, for the browser to open: only this project's.
 const PAGES: &str = "https://github.com/yapfast/yapfast/releases/";
@@ -458,8 +459,9 @@ pub(crate) fn client() -> Result<reqwest::Client, String> {
 /// Asks GitHub for the releases: one request, with no account or identifier
 /// beyond the program's name and version.
 pub async fn check() -> Result<Vec<Release>, String> {
+    let releases = RELEASES.ok_or(MANUAL_UPDATE)?;
     let response = client()?
-        .get(RELEASES)
+        .get(releases)
         .header("Accept", "application/vnd.github+json")
         .timeout(std::time::Duration::from_secs(20))
         .send()
@@ -486,6 +488,12 @@ mod tests {
             assets: Vec::new(),
             notes: String::new(),
         }
+    }
+
+    #[test]
+    fn enhanced_rejects_upstream_installers() {
+        let upstream = release("v99.0.0");
+        assert_eq!(install::target(&upstream), Err(MANUAL_UPDATE.into()));
     }
 
     #[test]

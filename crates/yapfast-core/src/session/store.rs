@@ -10,7 +10,7 @@ use matrix_sdk::authentication::matrix::MatrixSession;
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
-const SERVICE: &str = "io.github.yapfast.Yapfast";
+const SERVICE: &str = crate::APP_ID;
 
 #[derive(Clone, Copy, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]

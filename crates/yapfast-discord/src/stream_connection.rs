@@ -6,6 +6,7 @@
 
 use std::{
     collections::{HashMap, VecDeque},
+    io,
     sync::{
         Arc, Mutex,
         atomic::{AtomicBool, AtomicU64, Ordering},
@@ -20,12 +21,13 @@ use tokio::{
     sync::{mpsc, oneshot},
     time::Instant,
 };
+use tokio_tungstenite::tungstenite::{Error as WebSocketError, error::ProtocolError};
 
 use crate::{
     congestion::{self, Controller},
     rtp::{self, Assembler, Codec, Orientation, Packetizer},
     stream::{self, StreamServer},
-    voice_connection::{Connection, Identity, lock, receive, send_json},
+    voice_connection::{Closed, Connection, Identity, lock, receive, send_json},
 };
 
 /// How often a stream asks for a keyframe while frames are lost, and how
@@ -47,6 +49,12 @@ const BURST: usize = 8;
 /// The sender reports the last round trips are measured against, by the
 /// time in them a receiver report echoes.
 const ECHOED: usize = 4;
+/// Recovery attempts before a stream connection ends.
+const RECOVERY_ATTEMPTS: u32 = 3;
+/// A connection up this long starts a fresh recovery budget.
+const STEADY: Duration = Duration::from_secs(60);
+/// How much longer each recovery attempt after the first waits.
+const RECOVERY_WAIT: Duration = Duration::from_secs(1);
 
 /// The bit/s to pace a frame of `bytes` at, sending `fps` frames a second
 /// at `target` bit/s: 2.5 times the target, as libwebrtc's pacer, but fast
@@ -223,6 +231,61 @@ fn spawn(
     Ok(())
 }
 
+fn websocket_error(error: &anyhow::Error) -> Option<&WebSocketError> {
+    error
+        .downcast_ref()
+        .or_else(|| error.downcast_ref::<Box<WebSocketError>>().map(Box::as_ref))
+}
+
+/// A kick, a terminal close or a rate limit ends recovery on this assignment.
+fn stops_recovery(error: &anyhow::Error) -> bool {
+    matches!(
+        error
+            .downcast_ref::<Closed>()
+            .and_then(|closed| closed.code),
+        Some(4004 | 4014 | 4021 | 4022)
+    ) || matches!(websocket_error(error), Some(WebSocketError::Http(response)) if response.status().as_u16() == 429)
+}
+
+/// A new handshake is worth another try only after a transport failure.
+fn retryable_open(error: &anyhow::Error) -> bool {
+    fn network(error: &io::Error) -> bool {
+        use io::ErrorKind::*;
+        matches!(
+            error.kind(),
+            ConnectionRefused
+                | ConnectionReset
+                | ConnectionAborted
+                | NotConnected
+                | BrokenPipe
+                | TimedOut
+                | UnexpectedEof
+                | HostUnreachable
+                | NetworkUnreachable
+        )
+    }
+
+    if let Some(closed) = error.downcast_ref::<Closed>() {
+        return matches!(closed.code, None | Some(4015));
+    }
+    match websocket_error(error) {
+        Some(WebSocketError::Io(error)) => network(error),
+        Some(WebSocketError::Http(response)) => response.status().is_server_error(),
+        Some(
+            WebSocketError::ConnectionClosed
+            | WebSocketError::Protocol(ProtocolError::ResetWithoutClosingHandshake),
+        ) => true,
+        Some(_) => false,
+        None => {
+            error.is::<tokio::time::error::Elapsed>() || error.downcast_ref().is_some_and(network)
+        }
+    }
+}
+
+fn recovers(error: &anyhow::Error, attempts: u32) -> bool {
+    attempts < RECOVERY_ATTEMPTS && !stops_recovery(error) && retryable_open(error)
+}
+
 /// The user and channel ids a stream key names, as numbers.
 fn ids(server: &StreamServer) -> Result<(u64, u64, u64)> {
     let (_, channel, streamer) = stream::parse(&server.stream_key).context("not a stream key")?;
@@ -238,6 +301,7 @@ pub struct StreamSender {
     frames: mpsc::Sender<Frame>,
     sounds: mpsc::Sender<Sound>,
     shared: Arc<Shared>,
+    _stop: oneshot::Sender<()>,
 }
 
 impl StreamSender {
@@ -258,15 +322,20 @@ impl StreamSender {
         let (frames, receiver) = mpsc::channel(4);
         // 160 ms of sound.
         let (sounds, heard) = mpsc::channel(8);
+        let (stop, stopped) = oneshot::channel();
         spawn("yapfast-stream-send", shared.clone(), move |shared| {
-            Box::pin(
-                async move { send(&server, user, channel, fps, &shared, receiver, heard).await },
-            )
+            Box::pin(async move {
+                send(
+                    &server, user, channel, fps, &shared, receiver, heard, stopped,
+                )
+                .await
+            })
         })?;
         Ok(Self {
             frames,
             sounds,
             shared,
+            _stop: stop,
         })
     }
 
@@ -503,13 +572,7 @@ fn codecs(video: impl Iterator<Item = (Codec, bool, bool)>) -> Value {
     Value::Array(codecs)
 }
 
-async fn open(
-    server: &StreamServer,
-    user: u64,
-    channel: u64,
-    role: Role,
-    shared: &Shared,
-) -> Result<Connection> {
+fn identity(server: &StreamServer, user: u64, channel: u64) -> Result<Identity> {
     // Discord made a stream's DAVE group id just before its RTC server id,
     // in the one stream seen so far; Dave moves to the id the voice server
     // uses if this guess is wrong.
@@ -517,7 +580,7 @@ async fn open(
         .rtc_server_id
         .parse::<u64>()
         .map_or(channel, |id| id.saturating_sub(1));
-    let identity = Identity {
+    Ok(Identity {
         endpoint: server.endpoint.clone(),
         server_id: server.rtc_server_id.clone(),
         user_id: server.user_id.clone(),
@@ -526,19 +589,57 @@ async fn open(
         streams: json!([{"type": "screen", "rid": rtp::STREAM_RID, "quality": 100}]),
         user,
         group,
-    };
+    })
+}
+
+async fn open(
+    identity: &Identity,
+    role: Role,
+    shared: &Shared,
+    known: &[u64],
+) -> Result<Connection> {
     // Yapfast encodes in what it offers, and decodes what it was given.
     let codecs = match role {
         Role::Send => send_codecs(&lock(&shared.offers), &[]),
         Role::Receive => receive_codecs(&lock(&shared.offers)),
     };
-    let streamer: Vec<u64> = stream::parse(&server.stream_key)
-        .and_then(|(_, _, streamer)| streamer.parse().ok())
-        .into_iter()
-        .collect();
-    let connection = Connection::open(&identity, codecs, &streamer).await?;
-    tracing::info!(rtc_server = %server.rtc_server_id, channel, "connected to a Discord stream");
+    let connection = Connection::open(identity, codecs, known).await?;
+    tracing::info!(rtc_server = %identity.server_id, "connected to a Discord stream");
     Ok(connection)
+}
+
+/// Resumes a dropped stream session, or opens it afresh when the session is
+/// gone. Each handshake keeps [`crate::voice_connection::HANDSHAKE`]'s bound.
+async fn recover(
+    connection: &mut Connection,
+    identity: &Identity,
+    role: Role,
+    shared: &Shared,
+    known: &[u64],
+    attempts: &mut u32,
+) -> Result<Option<Connection>> {
+    *attempts += 1;
+    tokio::time::sleep(RECOVERY_WAIT * (*attempts - 1)).await;
+    match connection.resume(identity).await {
+        Ok(()) => return Ok(None),
+        Err(error) if stops_recovery(&error) => return Err(error),
+        Err(error) => tracing::info!(
+            error = format!("{error:#}"),
+            "couldn't resume the stream; connecting again"
+        ),
+    }
+    loop {
+        let error = match open(identity, role, shared, known).await {
+            Ok(connection) => return Ok(Some(connection)),
+            Err(error) => error,
+        };
+        if *attempts >= RECOVERY_ATTEMPTS || !retryable_open(&error) {
+            return Err(error);
+        }
+        *attempts += 1;
+        tracing::info!("retrying the stream connection");
+        tokio::time::sleep(RECOVERY_WAIT * (*attempts - 1)).await;
+    }
 }
 
 /// Whether a keyframe is made for a request that came at `now`: the first
@@ -551,6 +652,41 @@ fn keyframe_due(answered: Option<std::time::Instant>, now: std::time::Instant) -
     answered.is_none_or(|answered| now.duration_since(answered) >= KEYFRAME_REQUESTS)
 }
 
+/// RTP state that must carry across a resumed gateway on the same stream.
+struct SendingMedia {
+    video: u32,
+    packetizer: Packetizer,
+    history: rtp::History,
+    again: rtp::Resends,
+    answered: Option<std::time::Instant>,
+    echoed: [(u32, std::time::Instant); ECHOED],
+    reports_sent: usize,
+    packets: u32,
+    octets: u32,
+    sound_sequence: u16,
+    sound_packets: u32,
+    sound_octets: u32,
+}
+
+impl SendingMedia {
+    fn new(video: u32, codec: Codec) -> Self {
+        Self {
+            video,
+            packetizer: Packetizer::new(video, codec),
+            history: rtp::History::default(),
+            again: rtp::Resends::default(),
+            answered: None,
+            echoed: [(0, std::time::Instant::now()); ECHOED],
+            reports_sent: 0,
+            packets: 0,
+            octets: 0,
+            sound_sequence: rand::random(),
+            sound_packets: 0,
+            sound_octets: 0,
+        }
+    }
+}
+
 async fn send(
     server: &StreamServer,
     user: u64,
@@ -559,15 +695,70 @@ async fn send(
     shared: &Shared,
     mut frames: mpsc::Receiver<Frame>,
     mut sounds: mpsc::Receiver<Sound>,
+    mut stopped: oneshot::Receiver<()>,
 ) -> Result<()> {
-    let mut connection = open(server, user, channel, Role::Send, shared).await?;
+    let identity = identity(server, user, channel)?;
+    let mut connection = open(&identity, Role::Send, shared, &[]).await?;
+    let mut attempts = 0;
+    let mut media = None;
+    loop {
+        let up = std::time::Instant::now();
+        let error = match send_connected(
+            &mut connection,
+            fps,
+            shared,
+            &mut frames,
+            &mut sounds,
+            &mut stopped,
+            &mut media,
+        )
+        .await
+        {
+            Ok(()) => return Ok(()),
+            Err(error) => error,
+        };
+        if up.elapsed() >= STEADY {
+            attempts = 0;
+        }
+        if !recovers(&error, attempts) {
+            return Err(error);
+        }
+        tracing::info!(
+            error = format!("{error:#}"),
+            "the sending stream connection dropped"
+        );
+        let recovered = tokio::select! {
+            _ = &mut stopped => return Ok(()),
+            recovered = recover(
+                &mut connection,
+                &identity,
+                Role::Send,
+                shared,
+                &[],
+                &mut attempts,
+            ) => recovered,
+        }?;
+        if let Some(fresh) = recovered {
+            connection = fresh;
+            media = None;
+        }
+        shared.keyframe.store(true, Ordering::Relaxed);
+    }
+}
+
+async fn send_connected(
+    connection: &mut Connection,
+    fps: u32,
+    shared: &Shared,
+    frames: &mut mpsc::Receiver<Frame>,
+    sounds: &mut mpsc::Receiver<Sound>,
+    stopped: &mut oneshot::Receiver<()>,
+    media: &mut Option<SendingMedia>,
+) -> Result<()> {
     let (ssrc, video, rtx) = (connection.ssrc, connection.video, connection.rtx);
     let mut size = *lock(&shared.size);
     let mut pacing = Controller::new(max_bitrate(size.1).into());
     shared.target.store(pacing.target(), Ordering::Relaxed);
-    // When the last video sender reports went out, by the time in them.
-    let mut echoed = [(0u32, std::time::Instant::now()); ECHOED];
-    let mut reports_sent = 0usize;
     send_json(
         &mut connection.ws,
         12,
@@ -584,33 +775,34 @@ async fn send(
 
     // Discord's choice, or the first offered while it hasn't said.
     let offered = lock(&shared.offers).clone();
-    let chosen = connection.codec.unwrap_or(offered[0]);
+    let mut chosen = connection.codec;
+    for (op, data) in std::mem::take(&mut connection.early) {
+        if op == 14
+            && let Some(codec) = data["video_codec"].as_str().and_then(Codec::from_name)
+        {
+            chosen = Some(codec);
+        }
+    }
+    let chosen = chosen.unwrap_or(offered[0]);
     if !offered.contains(&chosen) {
         bail!("Discord asked for {chosen:?} video, and Yapfast offered {offered:?}");
     }
     *lock(&shared.chosen) = Some(chosen);
     tracing::info!(codec = ?chosen, ?offered, "Discord chose the stream's codec");
+    if media.as_ref().is_none_or(|media| media.video != video) {
+        *media = Some(SendingMedia::new(video, chosen));
+    }
+    let media = media.as_mut().expect("stream media was made above");
+    media.packetizer.set_codec(chosen);
     let mut withdrawn: Vec<Codec> = vec![];
-    let mut packetizer = Packetizer::new(video, chosen);
-    let mut history = rtp::History::default();
-    // The packets viewers asked for again, waiting their turn on the wire.
-    let mut again = rtp::Resends::default();
-    // When a keyframe was last made for a viewer, which is how often one may
-    // be made; see `keyframe_due`.
-    let mut answered: Option<std::time::Instant> = None;
     let interval = connection.interval;
     let mut heartbeat = tokio::time::interval_at(Instant::now() + interval, interval);
     let mut datagram = vec![0u8; 1500];
-    // For RTCP sender reports: packets and payload bytes sent so far.
-    let (mut packets, mut octets) = (0u32, 0u32);
     let mut reported = Instant::now() - SENDER_REPORTS;
     // For the log: whether frames went out encrypted, and what came back.
     let mut encrypted = None;
     let mut sent = Sent::default();
     let mut log = tokio::time::interval_at(Instant::now() + LOG_EVERY, LOG_EVERY);
-    // The sound's RTP numbering and sender report counts, on the audio SSRC.
-    let mut sound_sequence: u16 = rand::random();
-    let (mut sound_packets, mut sound_octets) = (0u32, 0u32);
     let mut sound_reported = Instant::now() - SENDER_REPORTS;
     // The packets of the frame going out, each with when it's due, and its
     // RTP timestamp. They go out from their own branch, so receiver reports
@@ -619,6 +811,10 @@ async fn send(
     let mut pending_timestamp = 0u32;
     loop {
         tokio::select! {
+            _ = &mut *stopped => {
+                let _ = connection.ws.close(None).await;
+                return Ok(());
+            }
             frame = frames.recv(), if pending.is_empty() => {
                 let Some(frame) = frame else {
                     let _ = connection.ws.close(None).await;
@@ -1040,7 +1236,63 @@ async fn receive_stream(
     ),
     mut stopped: oneshot::Receiver<()>,
 ) -> Result<()> {
-    let mut connection = open(server, user, channel, Role::Receive, shared).await?;
+    let identity = identity(server, user, channel)?;
+    let known = [streamer_id];
+    let mut connection = open(&identity, Role::Receive, shared, &known).await?;
+    let mut attempts = 0;
+    loop {
+        let up = std::time::Instant::now();
+        let error = match receive_connected(
+            &mut connection,
+            streamer_id,
+            shared,
+            (&frames, &sounds),
+            &mut stopped,
+        )
+        .await
+        {
+            Ok(()) => return Ok(()),
+            Err(error) => error,
+        };
+        if up.elapsed() >= STEADY {
+            attempts = 0;
+        }
+        if !recovers(&error, attempts) {
+            return Err(error);
+        }
+        tracing::info!(
+            error = format!("{error:#}"),
+            "the receiving stream connection dropped"
+        );
+        let recovered = tokio::select! {
+            _ = &mut stopped => return Ok(()),
+            recovered = recover(
+                &mut connection,
+                &identity,
+                Role::Receive,
+                shared,
+                &known,
+                &mut attempts,
+            ) => recovered,
+        }?;
+        if let Some(fresh) = recovered {
+            connection = fresh;
+        }
+        shared.keyframe.store(true, Ordering::Relaxed);
+    }
+}
+
+async fn receive_connected(
+    connection: &mut Connection,
+    streamer_id: u64,
+    shared: &Shared,
+    // Where whole video frames and the sound's Opus frames go.
+    (frames, sounds): (
+        &channel::SyncSender<ReceivedFrame>,
+        &channel::SyncSender<ReceivedSound>,
+    ),
+    stopped: &mut oneshot::Receiver<()>,
+) -> Result<()> {
     let mut streamer = Streamer {
         codec: connection.codec,
         ..Streamer::default()
@@ -1073,7 +1325,7 @@ async fn receive_stream(
     loop {
         let mut lost = false;
         tokio::select! {
-            _ = &mut stopped => {
+            _ = &mut *stopped => {
                 let _ = connection.ws.close(None).await;
                 return Ok(());
             }
@@ -1261,6 +1513,48 @@ async fn receive_stream(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn closed(code: Option<u16>) -> anyhow::Error {
+        Closed {
+            code,
+            reason: "test".into(),
+        }
+        .into()
+    }
+
+    #[test]
+    fn stream_recovery_is_bounded_to_transport_failures() {
+        for error in [closed(None), closed(Some(4015))] {
+            assert!(recovers(&error, 0));
+            assert!(recovers(&error, 2));
+            assert!(!recovers(&error, 3));
+        }
+        for code in [4004, 4006, 4014, 4021, 4022] {
+            assert!(!recovers(&closed(Some(code)), 0), "close code {code}");
+        }
+        assert!(
+            !stops_recovery(&closed(Some(4006))),
+            "an invalid resume can fall back to a fresh connection"
+        );
+        assert!(recovers(&WebSocketError::ConnectionClosed.into(), 0));
+        assert!(!recovers(&WebSocketError::Utf8.into(), 0));
+    }
+
+    #[test]
+    fn stream_recovery_does_not_retry_rate_limits_or_bad_handshakes() {
+        let response = |status: u16| {
+            WebSocketError::Http(
+                tokio_tungstenite::tungstenite::http::Response::builder()
+                    .status(status)
+                    .body(None)
+                    .unwrap(),
+            )
+        };
+        assert!(retryable_open(&response(503).into()));
+        assert!(!retryable_open(&response(429).into()));
+        assert!(stops_recovery(&response(429).into()));
+        assert!(!retryable_open(&WebSocketError::Utf8.into()));
+    }
 
     #[test]
     fn mobile_stream_orientation_changes_and_returns_upright() {

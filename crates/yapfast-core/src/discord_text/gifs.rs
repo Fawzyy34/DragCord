@@ -420,16 +420,28 @@ async fn download_gif(
 static THUMBNAIL_TURNS: std::sync::LazyLock<tokio::sync::Semaphore> =
     std::sync::LazyLock::new(|| tokio::sync::Semaphore::new(2));
 
+/// The optional memory limit also covers downloads waiting for an encoder.
+static THUMBNAIL_PREPARATIONS: std::sync::LazyLock<Option<tokio::sync::Semaphore>> =
+    std::sync::LazyLock::new(|| {
+        (std::env::var_os("YAPFAST_LOW_MEMORY_GIFS").as_deref() == Some(std::ffi::OsStr::new("1")))
+            .then(|| tokio::sync::Semaphore::new(crate::clip::LOW_MEMORY_WORKERS))
+    });
+
 /// Makes the thumbnail of the favourite whose picture is at `url`, for tiles
 /// `width` wide, from what [`download_gif`] downloads.
 async fn make_thumbnail(discord: &Discord, url: &str, width: u32) -> Option<PathBuf> {
+    let preparation = match THUMBNAIL_PREPARATIONS.as_ref() {
+        Some(turns) => Some(turns.acquire().await.ok()?),
+        None => None,
+    };
     let download = download_gif(discord, url, MAX_FAVORITE_BYTES, MAX_FAVORITE_BYTES)
         .await
         .ok()?;
     // Only the encoding waits its turn; downloads go on meanwhile.
-    let _turn = THUMBNAIL_TURNS.acquire().await.ok()?;
+    let encode = THUMBNAIL_TURNS.acquire().await.ok()?;
     let url = url.to_owned();
     tokio::task::spawn_blocking(move || {
+        let _turns = (preparation, encode);
         let made = thumbnail(&url, &download, width);
         let _ = std::fs::remove_file(&download);
         made

@@ -278,6 +278,8 @@ pub(super) fn live_events(
             match (data["guild_id"].as_str(), data["channel_id"].as_str()) {
                 (_, Some(_)) if !here => vec![Live::VoiceElsewhere {
                     guild: data["guild_id"].as_str().unwrap_or(PRIVATE).to_owned(),
+                    channel: channel(),
+                    session_id: data["session_id"].as_str().map(str::to_owned),
                 }],
                 (Some(guild), Some(channel)) => vec![Live::VoiceChannel {
                     guild: guild.to_owned(),

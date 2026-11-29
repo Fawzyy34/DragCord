@@ -5,3 +5,6 @@ themes/** text=auto eol=lf
 
 # This signed test fixture must retain its exact bytes on Windows too.
 src/update/testdata/sums.txt -text
+
+# Preserve the byte-exact upstream license material and its formatting.
+packaging/windows/enhanced-licenses/* -text -whitespace

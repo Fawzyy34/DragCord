@@ -167,6 +167,7 @@ pub fn target_for(
 
 /// [`target_for`] for the running program.
 pub fn target(release: &Release) -> Result<Target, String> {
+    super::RELEASES.ok_or(super::MANUAL_UPDATE)?;
     let program = std::env::current_exe().map_err(|error| error.to_string())?;
     let appimage = std::env::var_os("APPIMAGE").map(PathBuf::from);
     let mut source = super::source();
