@@ -1,4 +1,4 @@
-# Discord(Y) 2.0 pour Windows x64
+# Discord(Y) 2.1 pour Windows x64
 
 Décompresse l’archive dans un dossier de ton choix et lance `Discord(Y).exe`.
 Tu peux garder l’exécutable V1 dans son dossier d’origine.
@@ -27,6 +27,15 @@ Le symbole Clyde provient des [ressources officielles de Discord](https://discor
 L’archive source correspondante accompagne le ZIP Windows. Le fichier
 `LICENSE.txt` contient la GPL, version 3 ou ultérieure. Les polices, icônes et
 bibliothèques gardent leurs licences et avis dans `licenses`.
+
+## Sons Discord Classic
+
+Dans **Settings → Sounds**, sélectionne **Discord Classic**. Discord(Y) récupère
+les fichiers audio d’origine depuis le CDN de Discord au premier usage et les met
+en cache dans le profil local. Le son `message1.mp3` est partagé par les messages
+et les mentions. Les fichiers audio appartiennent à Discord et restent absents
+des archives distribuées. Tes sons personnalisés restent disponibles en choisissant
+un autre préréglage.
 
 ## Compilation
 

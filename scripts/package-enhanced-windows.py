@@ -142,6 +142,7 @@ def main():
         shutil.copy2(ROOT / "LICENSE", folder / "LICENSE.txt")
         shutil.copy2(ROOT / "docs/enhanced-windows.md", folder / "README.md")
         shutil.copy2(ROOT / "docs/enhanced-native-source.md", folder / "NATIVE-SOURCE.md")
+        shutil.copy2(ROOT / "docs/discord-y-changelog.md", folder / "CHANGELOG.md")
         (folder / "Discord(Y)-low-memory.cmd").write_text(
             '@echo off\nsetlocal\nset YAPFAST_LOW_MEMORY_GIFS=1\nstart "" "%~dp0Discord(Y).exe" %*\n',
             encoding="utf-8", newline="\r\n",
@@ -178,7 +179,7 @@ def main():
         portable_zip.replace(portable)
     finally:
         shutil.rmtree(work)
-    (args.output / "Discord(Y)-SHA256SUMS.txt").write_text(
+    (args.output / f"{base}-SHA256SUMS.txt").write_text(
         "".join(f"{digest(path)}  {path.name}\n" for path in (portable, source)),
         encoding="utf-8",
     )

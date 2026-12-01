@@ -829,6 +829,7 @@ impl<'a> super::View<'a> {
         let list = scroll_view(list)
             .id(LIST)
             .on_vertical_viewport(super::scrolled)
+            .wheel_steps()
             .height(Length::Fill)
             .style(scrollbar(theme));
         let mut top = column![];

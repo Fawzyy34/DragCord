@@ -614,30 +614,24 @@ impl<'a> View<'a> {
         let list = scroll_view(rows)
             .id(LIST)
             .on_vertical_viewport(scrolled)
+            .wheel_steps()
             .height(list_height)
             .style(scrollbar(theme));
         // What's dragged follows the pointer, faint, over the list;
-        // someone dragged from a voice channel, below it.
-        let list: Element<'a, Message> = match self.moving_view() {
-            Some((ghost, y)) => stack![list, controls::placed(ghost, 40.0, y)].into(),
-            None => list.into(),
-        };
-        let list: Element<'a, Message> = match self.arranged_view() {
-            Some((ghost, y)) => stack![
-                list,
-                controls::placed(
-                    container(ghost).padding([0.0, INSET]),
-                    0.0,
-                    y.clamp(
-                        0.0,
-                        (viewport.height - theme.spacing().channel_row_height.unwrap_or(ROW))
-                            .max(0.0),
-                    )
-                )
-            ]
-            .into(),
-            None => list,
-        };
+        // Keep the scrollable at the same position in the widget tree during drags.
+        let mut list = stack![list];
+        if let Some((ghost, y)) = self.moving_view() {
+            list = list.push(controls::placed(ghost, 40.0, y));
+        }
+        if let Some((ghost, y)) = self.arranged_view() {
+            let bottom =
+                (viewport.height - theme.spacing().channel_row_height.unwrap_or(ROW)).max(0.0);
+            list = list.push(controls::placed(
+                container(ghost).padding([0.0, INSET]),
+                0.0,
+                y.clamp(0.0, bottom),
+            ));
+        }
         // A sidebar with a theme's art or glass shows it: its own ground is
         // the surface's, under the art (as Slint's transparent sidebar).
         let ground = if self.cx.themes.decorates(

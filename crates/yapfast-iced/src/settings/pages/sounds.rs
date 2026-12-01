@@ -23,13 +23,14 @@ use crate::{
     pictures::Icon,
 };
 
-pub(super) const SOUND_SETS: [&str; 6] = [
+pub(super) const SOUND_SETS: [&str; 7] = [
     "New Kalimba",
     "Felt piano",
     "Soft marimba",
     "Mellow Rhodes",
     "Glow",
     "Flute",
+    "Discord Classic",
 ];
 
 /// Each of Yapfast's sounds, in `Sound::ALL`'s order.
@@ -54,11 +55,15 @@ pub(in crate::settings) struct Editor {
     picking: Option<(widget::Id, iced::task::Handle)>,
     error: Option<(SoundSlot, String)>,
     ring_preview: Option<Ringer>,
+    importing_classic: bool,
+    classic_error: Option<String>,
 }
 
 #[derive(Clone, Debug)]
 pub enum Event {
     Enable(bool),
+    Classic,
+    ClassicImported(Result<custom_sounds::CustomSounds, String>),
     Menu(Option<SoundSlot>),
     Select(SoundSlot, Choice),
     Preview(SoundSlot),
@@ -79,6 +84,41 @@ impl Settings {
     ) -> Task<Message> {
         let files = &mut self.sound_editor;
         match event {
+            Event::Classic if files.importing_classic => return Task::none(),
+            Event::Classic => {
+                files.importing_classic = true;
+                files.classic_error = None;
+                let root = cx.client.root().to_path_buf();
+                let runtime = cx.client.shared_runtime();
+                cx.touch();
+                return Task::perform(
+                    async move {
+                        runtime
+                            .spawn(async move {
+                                if let Some(sounds) = custom_sounds::load_classic(&root) {
+                                    return Ok(sounds);
+                                }
+                                custom_sounds::import_classic(root).await
+                            })
+                            .await
+                            .map_err(|error| error.to_string())?
+                    },
+                    |result| message(Event::ClassicImported(result)),
+                );
+            }
+            Event::ClassicImported(result) => {
+                files.importing_classic = false;
+                match result {
+                    Ok(sounds) => {
+                        cx.layout.voice.classic_sounds = sounds;
+                        cx.layout.voice.discord_classic = true;
+                        cx.layout.voice.apply_rings();
+                        cx.keep("discord_classic", true);
+                        try_sound(cx, Sound::Join);
+                    }
+                    Err(error) => files.classic_error = Some(error),
+                }
+            }
             Event::Enable(on) => {
                 // The files are held only while they can play.
                 let loaded = on.then(|| custom_sounds::load(cx.client.root()));
@@ -87,7 +127,10 @@ impl Settings {
                 voice.custom_sounds = loaded.unwrap_or_default();
                 cx.keep("custom_sound_set", on);
                 cx.layout.voice.apply_rings();
-                *files = Editor::default();
+                files.menu = None;
+                files.picking = None;
+                files.error = None;
+                files.ring_preview = None;
             }
             Event::Menu(slot) => files.menu = slot,
             Event::Select(slot, choice) => {
@@ -211,7 +254,9 @@ impl<'a> Page<'a> {
             .position(|set| *set == voice.sound_set)
             .unwrap_or(0);
         let volume = u32::from(voice.sound_volume.unwrap_or(100));
-        let custom = voice.uses_custom_sounds();
+        let classic = voice.discord_classic && !voice.classic_sounds.is_empty();
+        let custom = voice.uses_custom_sounds() && !classic;
+        let editor = &self.s.sound_editor;
         let mut parts = vec![
             form::title(theme, "Sounds"),
             form::note(
@@ -220,9 +265,19 @@ impl<'a> Page<'a> {
             ),
             form::group([
                 form::heading(theme, "SOUND SET"),
-                crate::controls::choices_within(theme, &SOUND_SETS, set, 520.0, |index| {
-                    pref(Pref::SoundSet(index))
-                }),
+                crate::controls::choices_within(
+                    theme,
+                    &SOUND_SETS,
+                    if classic { SoundSet::ALL.len() } else { set },
+                    520.0,
+                    |index| {
+                        if editor.importing_classic || index == SoundSet::ALL.len() {
+                            message(Event::Classic)
+                        } else {
+                            pref(Pref::SoundSet(index))
+                        }
+                    },
+                ),
             ]),
             slider("Event volume", volume, 200, |value| {
                 pref(Pref::SoundVolume(value, false))
@@ -245,7 +300,20 @@ impl<'a> Page<'a> {
             )
             .view(self.cx.look),
         ];
-        if !custom && !voice.adjust_each_sound {
+        let status = if editor.importing_classic {
+            "Downloading the original sounds from Discord…"
+        } else if let Some(error) = &editor.classic_error {
+            error
+        } else if classic {
+            "Discord Classic plays the same sound for messages and mentions."
+        } else {
+            "Choose Discord Classic to download the original sounds from Discord."
+        };
+        parts.insert(3, form::note(theme, status));
+        if classic {
+            parts.pop();
+        }
+        if !custom && !classic && !voice.adjust_each_sound {
             return form::page(parts);
         }
         let mut each = column![].spacing(12);
@@ -254,6 +322,8 @@ impl<'a> Page<'a> {
                 theme,
                 "WAV, Ogg, Opus and MP3 files can be up to 1 MiB, with a 4-second limit for events and a 6-second limit for call tones.",
             ));
+        }
+        if custom || classic {
             for (slot, name) in [
                 (SoundSlot::Ring, "Incoming call"),
                 (SoundSlot::Ringback, "Outgoing call"),
@@ -263,16 +333,17 @@ impl<'a> Page<'a> {
             }
         }
         for (index, (&name, sound)) in SOUND_NAMES.iter().zip(Sound::ALL).enumerate() {
-            let label: Element<'_, Message> = if voice.adjust_each_sound {
-                let value = u32::from(voice.each_sound.get(&sound).copied().unwrap_or(100));
-                slider(name, value, 100, move |value| {
-                    pref(Pref::EachSound(index, value, false))
-                })
-                .on_release(pref(Pref::EachSound(index, value, true)))
-                .view(theme)
-            } else {
-                text(name).size(14).color(theme.text).into()
-            };
+            let label: Element<'_, Message> =
+                if voice.adjust_each_sound && !(classic && sound == Sound::Mention) {
+                    let value = u32::from(voice.each_sound.get(&sound).copied().unwrap_or(100));
+                    slider(name, value, 100, move |value| {
+                        pref(Pref::EachSound(index, value, false))
+                    })
+                    .on_release(pref(Pref::EachSound(index, value, true)))
+                    .view(theme)
+                } else {
+                    text(name).size(14).color(theme.text).into()
+                };
             each = each.push(self.sound_row(SoundSlot::of_sound(sound), label));
         }
         parts.push(each.into());
@@ -286,7 +357,8 @@ impl<'a> Page<'a> {
         let play = look
             .icon_button(Icon::Play, "Play", message(Event::Preview(slot)))
             .size(32.0, 18);
-        if !voice.uses_custom_sounds() {
+        if !voice.uses_custom_sounds() || voice.discord_classic && !voice.classic_sounds.is_empty()
+        {
             return form::beside(label, play);
         }
 

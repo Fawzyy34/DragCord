@@ -355,6 +355,7 @@ fn retryable_open(error: &anyhow::Error) -> bool {
                 | TimedOut
                 | UnexpectedEof
                 | HostUnreachable
+                | NetworkDown
                 | NetworkUnreachable
         )
     }

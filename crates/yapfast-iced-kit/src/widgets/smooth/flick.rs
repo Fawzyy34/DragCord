@@ -216,14 +216,25 @@ impl Flick {
         Outcome { taken: true, moved }
     }
 
-    /// Applies this pixel delta and cancels any queued wheel motion.
     pub fn touchpad(&mut self, now: Instant, delta: Vector, at: Point, rooms: Rooms) -> Outcome {
+        self.step(now, delta, at, rooms, ScrollKind::Touchpad)
+    }
+
+    /// Applies this delta and cancels any queued wheel motion.
+    pub fn step(
+        &mut self,
+        now: Instant,
+        delta: Vector,
+        at: Point,
+        rooms: Rooms,
+        kind: ScrollKind,
+    ) -> Outcome {
         if !allowed(delta, rooms) {
             return Outcome::IGNORED;
         }
         self.stop();
         self.notches = None;
-        self.last_scroll = Some((now, at, ScrollKind::Touchpad));
+        self.last_scroll = Some((now, at, kind));
         let delta = delta * SCROLL_SPEED.get();
         let moved = Vector::new(rooms.x.moved(delta.x), rooms.y.moved(delta.y));
         Outcome { taken: true, moved }
@@ -326,6 +337,30 @@ mod tests {
 
         assert!((wheel.y - 3.0 * WHEEL_NOTCH).abs() < 0.001);
         assert_eq!(touchpad.moved.y, 60.0);
+    }
+
+    #[test]
+    fn discrete_mouse_steps_reverse_without_queued_motion() {
+        let at = Instant::now();
+        let mut flick = Flick::default();
+        let start = 5000.0;
+        let down = flick.step(
+            at,
+            Vector::new(0.0, WHEEL_NOTCH),
+            AT,
+            rooms(start),
+            ScrollKind::Wheel,
+        );
+        assert!(down.moved.y > 0.0);
+        let back = flick.step(
+            at + ms(10),
+            Vector::new(0.0, -WHEEL_NOTCH),
+            AT,
+            rooms(start + down.moved.y),
+            ScrollKind::Wheel,
+        );
+        assert_eq!(back.moved.y, -down.moved.y);
+        assert!(!flick.moving());
     }
 
     #[test]

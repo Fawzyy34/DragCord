@@ -243,6 +243,12 @@ impl Settings {
             Pref::SoundSet(index) => {
                 let set = SoundSet::ALL[index.min(SoundSet::ALL.len() - 1)];
                 cx.layout.voice.sound_set = set;
+                if cx.layout.voice.discord_classic {
+                    cx.layout.voice.discord_classic = false;
+                    cx.layout.voice.classic_sounds.clear();
+                    cx.layout.voice.apply_rings();
+                    cx.keep("discord_classic", false);
+                }
                 cx.keep("sound_set", set);
                 yapfast_core::sounds::play(
                     set,

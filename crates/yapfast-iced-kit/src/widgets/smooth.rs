@@ -74,6 +74,7 @@ pub fn scroll_view<'a, M: 'a>(content: impl Into<Element<'a, M>>) -> ScrollView<
             across: false,
             down: true,
             anchored: false,
+            wheel_steps: false,
             bar: Some(Scroller::default()),
             on_vertical_viewport: None,
         },
@@ -134,6 +135,12 @@ impl<'a, M> ScrollView<'a, M> {
         self
     }
 
+    /// Apply each mouse notch directly, without accumulating animated travel.
+    pub fn wheel_steps(mut self) -> Self {
+        self.smooth.wheel_steps = true;
+        self
+    }
+
     /// Scrolls across, not down.
     pub fn across(mut self) -> Self {
         self.smooth.across = true;
@@ -165,6 +172,7 @@ struct Smooth<M> {
     down: bool,
     /// Held to its foot, so iced counts its offset from there.
     anchored: bool,
+    wheel_steps: bool,
     /// Its bar's inks; `None` for a list without one.
     bar: Option<Scroller>,
     on_vertical_viewport: Option<fn(f32, f32) -> M>,
@@ -274,6 +282,9 @@ impl<M> Smooth<M> {
         };
         if take {
             let outcome = match kind {
+                ScrollKind::Wheel if self.wheel_steps => {
+                    state.flick.step(now, by, pointer, rooms, kind)
+                }
                 ScrollKind::Wheel => state.flick.wheel(now, by, pointer, rooms),
                 ScrollKind::Touchpad => state.flick.touchpad(now, by, pointer, rooms),
             };

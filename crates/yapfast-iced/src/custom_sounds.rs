@@ -53,6 +53,92 @@ pub(crate) fn decode(slot: SoundSlot, file: &Path) -> Result<Arc<[i16]>, String>
     Ok(samples.into())
 }
 
+// Original Discord CDN assets. A mention deliberately reuses Message's samples.
+const CLASSIC: [(SoundSlot, &str); 13] = [
+    (SoundSlot::Join, "b135ff6c8e091b43"),
+    (SoundSlot::Leave, "7b9a183742515fc2"),
+    (SoundSlot::Mute, "2d3b4ba32c34c862"),
+    (SoundSlot::Unmute, "e74c4a06134a20e4"),
+    (SoundSlot::Deafen, "529ff198eac567af"),
+    (SoundSlot::Undeafen, "b150f03c89944403"),
+    (SoundSlot::Message, "3ed22d14f3c30bc4"),
+    (SoundSlot::ViewerJoin, "3d2af2764581bb2e"),
+    (SoundSlot::ViewerLeave, "24ae9dc0184bd570"),
+    (SoundSlot::StreamStart, "abe52a3c92953edb"),
+    (SoundSlot::StreamStop, "cbff07b5a83e0321"),
+    (SoundSlot::Ring, "c2a7111bb44b8da0"),
+    (SoundSlot::Ringback, "5146737af413d88e"),
+];
+
+fn classic_root(root: &Path) -> PathBuf {
+    root.join("discord-classic")
+}
+
+pub(crate) fn load_classic(root: &Path) -> Option<CustomSounds> {
+    let mut sounds = load(&classic_root(root));
+    if !CLASSIC.iter().all(|(slot, _)| sounds.contains_key(slot)) {
+        return None;
+    }
+    sounds.insert(SoundSlot::Mention, sounds[&SoundSlot::Message].clone());
+    Some(sounds)
+}
+
+pub(crate) async fn import_classic(root: PathBuf) -> Result<CustomSounds, String> {
+    let client = reqwest::Client::builder()
+        .user_agent(concat!("Discord(Y)/", env!("CARGO_PKG_VERSION")))
+        .https_only(true)
+        .redirect(reqwest::redirect::Policy::none())
+        .timeout(std::time::Duration::from_secs(12))
+        .build()
+        .map_err(|error| error.to_string())?;
+    let mut sounds = CustomSounds::new();
+    for (slot, asset) in CLASSIC {
+        let mut response = client
+            .get(format!("https://discord.com/assets/{asset}.mp3"))
+            .send()
+            .await
+            .map_err(|error| error.without_url().to_string())?;
+        if !response.status().is_success() {
+            return Err(format!(
+                "Discord returned {} for {}.",
+                response.status(),
+                slot.name()
+            ));
+        }
+        let mut bytes = Vec::new();
+        while let Some(chunk) = response
+            .chunk()
+            .await
+            .map_err(|error| error.without_url().to_string())?
+        {
+            if (bytes.len() + chunk.len()) as u64 > media::MAX_SOUND_BYTES {
+                return Err(format!("The {} sound exceeded 1 MiB.", slot.name()));
+            }
+            bytes.extend_from_slice(&chunk);
+        }
+        let decoded = tokio::task::spawn_blocking(move || {
+            media::decode_sound(Path::new("discord.mp3"), &bytes)
+        })
+        .await
+        .map_err(|error| error.to_string())?
+        .map_err(|error| format!("The {} sound {error}.", slot.name()))?;
+        if media::seconds(&decoded) > slot.longest() {
+            return Err(format!("The {} sound was too long.", slot.name()));
+        }
+        sounds.insert(slot, decoded.into());
+    }
+    tokio::task::spawn_blocking(move || {
+        for (&slot, samples) in &sounds {
+            save(&classic_root(&root), slot, samples)
+                .map_err(|error| format!("Couldn't cache {}. {error}", slot.name()))?;
+        }
+        sounds.insert(SoundSlot::Mention, sounds[&SoundSlot::Message].clone());
+        Ok(sounds)
+    })
+    .await
+    .map_err(|error| error.to_string())?
+}
+
 pub(crate) fn load(root: &Path) -> CustomSounds {
     let mut sounds = CustomSounds::new();
     let slots = Sound::ALL
@@ -114,6 +200,29 @@ fn read(path: &Path, max: u64) -> io::Result<Vec<u8>> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    #[ignore = "downloads audio from Discord's public CDN"]
+    fn discord_classic_imports_all_slots_and_shares_message_audio() {
+        let _ = yapfast_core::init_tls();
+        let root = tempfile::tempdir().unwrap();
+        assert!(load_classic(root.path()).is_none());
+        let runtime = tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .unwrap();
+        let sounds = runtime
+            .block_on(import_classic(root.path().to_path_buf()))
+            .unwrap();
+        let cached = load_classic(root.path()).unwrap();
+        assert_eq!(sounds.len(), 14);
+        assert_eq!(cached, sounds);
+        assert!(Arc::ptr_eq(
+            &cached[&SoundSlot::Message],
+            &cached[&SoundSlot::Mention]
+        ));
+        assert!(!root.path().join("custom-sounds").exists());
+    }
 
     #[test]
     fn custom_sounds_survive_reopen_and_can_be_replaced_or_removed() {

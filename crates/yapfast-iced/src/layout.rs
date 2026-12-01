@@ -547,6 +547,9 @@ pub struct Voice {
     /// Yapfast's sounds: their instrument, how loud as a slider's
     /// percentage, and each one's own volume while adjusted.
     pub sound_set: yapfast_core::sounds::SoundSet,
+    pub discord_classic: bool,
+    #[serde(skip)]
+    pub(crate) classic_sounds: crate::custom_sounds::CustomSounds,
     pub sound_volume: Option<u8>,
     pub adjust_each_sound: bool,
     pub each_sound: std::collections::BTreeMap<yapfast_core::sounds::Sound, u8>,
@@ -648,10 +651,13 @@ impl Voice {
 
     pub(crate) fn apply_rings(&self) {
         ring::set_custom(Tone::ALL.map(|tone| {
+            let slot = custom_sounds::ring_slot(tone);
+            if self.discord_classic && !self.classic_sounds.is_empty() {
+                return self.classic_sounds.get(&slot).cloned();
+            }
             if !self.uses_custom_sounds() {
                 return None;
             }
-            let slot = custom_sounds::ring_slot(tone);
             match self.sound_choice(slot) {
                 Choice::Default => None,
                 Choice::File => self.custom_sounds.get(&slot).cloned(),
@@ -663,6 +669,16 @@ impl Voice {
     pub fn play_sound(&self, sound: yapfast_core::sounds::Sound, speaker: Option<&str>) {
         use yapfast_core::sounds;
         let gain = self.sound_gain(sound);
+        if self.discord_classic
+            && let Some(samples) = self.classic_sounds.get(&SoundSlot::of_sound(sound))
+        {
+            let gain = if sound == sounds::Sound::Mention {
+                self.sound_gain(sounds::Sound::Message)
+            } else {
+                gain
+            };
+            return sounds::play_decoded(samples.clone(), gain, speaker);
+        }
         if self.uses_custom_sounds() {
             let slot = SoundSlot::of_sound(sound);
             if self.sound_choice(slot) == Choice::File
@@ -817,6 +833,9 @@ impl Layout {
     pub fn open(root: &Path, running: &str) -> Self {
         let fresh = !root.join(LAYOUT).exists();
         let mut layout = Self::read(root);
+        if layout.voice.discord_classic {
+            layout.voice.classic_sounds = custom_sounds::load_classic(root).unwrap_or_default();
+        }
         if layout.voice.uses_custom_sounds() {
             layout.voice.custom_sounds = custom_sounds::load(root);
         }
