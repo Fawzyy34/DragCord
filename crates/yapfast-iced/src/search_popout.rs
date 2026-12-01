@@ -126,7 +126,7 @@ fn mode(text: &str, caret: usize, query: &search::Query) -> Mode {
     if text.trim().is_empty() {
         return Mode::Empty;
     }
-    let caret = caret.min(text.len());
+    let caret = text.floor_char_boundary(caret);
     // The last key before the caret, with nothing but one word after it.
     let key = query
         .tokens
@@ -145,8 +145,10 @@ fn mode(text: &str, caret: usize, query: &search::Query) -> Mode {
         }
     }
     let start = text[..caret]
-        .rfind(char::is_whitespace)
-        .map_or(0, |at| at + 1);
+        .char_indices()
+        .rev()
+        .find(|(_, ch)| ch.is_whitespace())
+        .map_or(0, |(at, ch)| at + ch.len_utf8());
     let end = text[caret..]
         .find(char::is_whitespace)
         .map_or(text.len(), |at| caret + at);
@@ -587,7 +589,7 @@ pub fn event(app: &mut App, event: PopoutEvent) -> Task<Message> {
             match row {
                 Row::SearchFor(_) => (None, true),
                 Row::Key { key, .. } => {
-                    let caret = app.searching.caret.min(text.len());
+                    let caret = text.floor_char_boundary(app.searching.caret);
                     let before = &text[..caret];
                     let space = if before.is_empty() || before.ends_with(' ') {
                         ""
@@ -1092,5 +1094,24 @@ mod tests {
         );
         let (_, found) = answers(Filter::From, "m", &state, None);
         assert_eq!(found.first().map(|(value, _)| value.as_str()), Some("@me"));
+    }
+}
+
+#[cfg(test)]
+mod utf8_tests {
+    use super::*;
+
+    #[test]
+    fn search_popout_keeps_utf8_boundaries() {
+        let text = "あ　日本語";
+        let query = crate::search::parse(text, &AppState::default());
+        let Mode::Words(word) = mode(text, 1, &query) else {
+            panic!("expected a word")
+        };
+        assert_eq!(&text[word], "あ");
+        let Mode::Words(word) = mode(text, text.len(), &query) else {
+            panic!("expected a word")
+        };
+        assert_eq!(&text[word], "日本語");
     }
 }

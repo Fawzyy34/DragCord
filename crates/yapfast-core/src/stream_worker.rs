@@ -1376,20 +1376,20 @@ impl Capture {
             };
             Some(found.context("That screen or window is gone.")?)
         };
+        let mut kept = None;
         capturer.start_capture(source, move |result| {
             let mut seen = seen.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
             match result {
                 Ok(frame) => {
-                    let mut picture = picture_of(&frame);
+                    let picture = capture_picture(&frame, &mut kept);
                     let (width, height) = (picture.width(), picture.height());
                     let size = fit(width, height, (max_width, max_height));
-                    if size != (width, height) {
-                        picture = picture.scale(size.0 as i32, size.1 as i32);
-                    }
+                    let scaled = (size != (width, height))
+                        .then(|| picture.scale(size.0 as i32, size.1 as i32));
                     let taken = {
                         let mut sink = into.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
                         sink.captured = Some((what, width, height));
-                        sink.frame(&picture)
+                        sink.frame(scaled.as_ref().unwrap_or(picture))
                     };
                     match taken {
                         Ok(()) => seen.size = Some(size),
@@ -1498,16 +1498,34 @@ fn copy_planes(frame: &crate::picture::I420<'_>, picture: &mut I420Buffer) {
     }
 }
 
-/// A captured frame as an I420 picture of its size.
-fn picture_of(frame: &livekit::webrtc::desktop_capturer::DesktopFrame) -> I420Buffer {
-    let (width, height) = (frame.width().max(1) as u32, frame.height().max(1) as u32);
-    let mut picture = I420Buffer::new(width, height);
+/// Convert a desktop frame into the buffer retained by its capture callback.
+fn capture_picture<'a>(
+    frame: &livekit::webrtc::desktop_capturer::DesktopFrame,
+    kept: &'a mut Option<I420Buffer>,
+) -> &'a mut I420Buffer {
+    let size = (frame.width().max(1) as u32, frame.height().max(1) as u32);
+    convert_desktop_pixels(frame.data(), frame.stride(), size, kept)
+}
+
+fn convert_desktop_pixels<'a>(
+    data: &[u8],
+    stride: u32,
+    (width, height): (u32, u32),
+    kept: &'a mut Option<I420Buffer>,
+) -> &'a mut I420Buffer {
+    if kept
+        .as_ref()
+        .is_none_or(|p| (p.width(), p.height()) != (width, height))
+    {
+        *kept = Some(I420Buffer::new(width, height));
+    }
+    let picture = kept.as_mut().expect("desktop frame buffer initialized");
     let (y_stride, u_stride, v_stride) = picture.strides();
     let (y, u, v) = picture.data_mut();
     // libyuv's ARGB is B, G, R, A in memory, as the capturer's frames are.
     yuv_helper::argb_to_i420(
-        frame.data(),
-        frame.stride(),
+        data,
+        stride,
         y,
         y_stride,
         u,
@@ -1587,7 +1605,9 @@ fn glance_at(id: u64, window: bool, stop: &AtomicBool) -> Result<Option<I420Buff
     capturer.start_capture(Some(source), move |result| {
         let mut taken = into.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
         match result {
-            Ok(frame) => taken.0 = Some(picture_of(&frame)),
+            Ok(frame) => {
+                capture_picture(&frame, &mut taken.0);
+            }
             Err(CaptureError::Temporary) => {}
             Err(CaptureError::Permanent) => taken.1 = true,
         }
@@ -2224,6 +2244,28 @@ mod tests {
         sink.hardware = None;
         let (offers, encoder) = sink.offers(320, 180).unwrap();
         assert_eq!((offers, encoder.engine()), (vec![Codec::H264], "x264"));
+    }
+
+    #[test]
+    fn desktop_capture_reuses_its_planes_and_overwrites_the_frame() {
+        let mut kept = None;
+        let dark = [0; 16];
+        let bright = [255; 16];
+        let first = convert_desktop_pixels(&dark, 8, (2, 2), &mut kept);
+        let (y, _, _) = first.data();
+        let allocation = y.as_ptr();
+        let first_sample = y[0];
+        let next = convert_desktop_pixels(&bright, 8, (2, 2), &mut kept);
+        let (y, u, v) = next.data();
+        assert_eq!(y.as_ptr(), allocation);
+        assert_ne!(y[0], first_sample);
+        let mut fresh = None;
+        assert_eq!(
+            (y, u, v),
+            convert_desktop_pixels(&bright, 8, (2, 2), &mut fresh).data()
+        );
+        let resized = convert_desktop_pixels(&bright, 16, (4, 1), &mut kept);
+        assert_eq!((resized.width(), resized.height()), (4, 1));
     }
 
     #[test]

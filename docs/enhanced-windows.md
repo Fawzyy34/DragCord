@@ -28,6 +28,14 @@ L’archive source correspondante accompagne le ZIP Windows. Le fichier
 `LICENSE.txt` contient la GPL, version 3 ou ultérieure. Les polices, icônes et
 bibliothèques gardent leurs licences et avis dans `licenses`.
 
+## Apparence
+
+**Settings → Appearance** propose les palettes Discord **Light**, **Ash**,
+**Dark** et **Onyx**, ainsi que **Discord Auto** qui suit le mode clair ou sombre
+du système. Les couleurs de base proviennent de la feuille de styles du
+[client web Discord](https://discord.com/app). L’import d’une icône de bureau
+personnalisée reste disponible dans Apparence.
+
 ## Sons Discord Classic
 
 Dans **Settings → Sounds**, sélectionne **Discord Classic**. Discord(Y) récupère

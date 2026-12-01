@@ -234,6 +234,119 @@ const BONFIRE: Theme = Theme {
     avatar: rgb(0x5c5e66),
 };
 
+// Discord web appearance tokens, mapped onto Yapfast surfaces.
+const DISCORD_ONYX: Theme = Theme {
+    rail: rgb(0x000000),
+    sidebar: rgb(0x000000),
+    panel: rgb(0x000000),
+    chat: rgb(0x101013),
+    stage: rgb(0x101013),
+    raised: rgb(0x121214),
+    field: rgb(0x17181b),
+    sunken: rgb(0x0a0a0c),
+    hover: rgb(0x17181b),
+    active: rgb(0x242429),
+    row_hover: rgb(0x17181b),
+    line: rgb(0x28282d),
+    outline: rgb(0x28282d),
+    outline_chat: rgb(0x28282d),
+    outline_field: rgb(0x28282d),
+    edge: rgb(0x28282d),
+    text: rgb(0xd4d5d8),
+    secondary: rgb(0x96979e),
+    muted: rgb(0x81828a),
+    button_default: rgb(0x17181b),
+    button_default_hover: rgb(0x242429),
+    tooltip: rgb(0x17181b),
+    link: rgb(0x2781e7),
+    ..BONFIRE
+};
+
+const DISCORD_ASH: Theme = Theme {
+    rail: rgb(0x2c2d32),
+    sidebar: rgb(0x323339),
+    panel: rgb(0x36373e),
+    chat: rgb(0x393a41),
+    stage: rgb(0x393a41),
+    raised: rgb(0x3c3d45),
+    field: rgb(0x3f4048),
+    sunken: rgb(0x2c2d32),
+    hover: rgb(0x3f4048),
+    active: rgb(0x474851),
+    row_hover: rgb(0x3c3d45),
+    line: rgb(0x4d4e57),
+    outline: rgb(0x4d4e57),
+    outline_chat: rgb(0x4d4e57),
+    outline_field: rgb(0x4d4e57),
+    edge: rgb(0x4d4e57),
+    text: rgb(0xf3f3f4),
+    secondary: rgb(0xc5c6ca),
+    muted: rgb(0xabacb2),
+    faint: rgb(0x96979e),
+    button_default: rgb(0x3f4048),
+    button_default_hover: rgb(0x474851),
+    tooltip: rgb(0x28282d),
+    link: rgb(0x76aff6),
+    ..BONFIRE
+};
+
+const DISCORD_DARK: Theme = Theme {
+    rail: rgb(0x121214),
+    sidebar: rgb(0x1a1a1e),
+    panel: rgb(0x202024),
+    chat: rgb(0x222327),
+    stage: rgb(0x222327),
+    raised: rgb(0x242429),
+    field: rgb(0x28282d),
+    sunken: rgb(0x121214),
+    hover: rgb(0x28282d),
+    active: rgb(0x323339),
+    row_hover: rgb(0x28282d),
+    line: rgb(0x38383f),
+    outline: rgb(0x38383f),
+    outline_chat: rgb(0x38383f),
+    outline_field: rgb(0x38383f),
+    edge: rgb(0x38383f),
+    text: rgb(0xefeff1),
+    secondary: rgb(0xabacb2),
+    muted: rgb(0x96979e),
+    button_default: rgb(0x2c2d32),
+    button_default_hover: rgb(0x323339),
+    ..BONFIRE
+};
+
+const DISCORD_LIGHT: Theme = Theme {
+    dark: false,
+    shimmer: rgba(0x00000010),
+    rail: rgb(0xf3f3f4),
+    sidebar: rgb(0xfbfbfb),
+    panel: rgb(0xfbfbfb),
+    chat: rgb(0xffffff),
+    stage: rgb(0xffffff),
+    raised: rgb(0xffffff),
+    field: rgb(0xf3f3f4),
+    sunken: rgb(0xf3f3f4),
+    hover: rgb(0xefeff1),
+    active: rgb(0xe6e6e9),
+    row_hover: rgb(0xf3f3f4),
+    line: rgb(0xd4d5d8),
+    outline: rgb(0xd4d5d8),
+    outline_chat: rgb(0xd4d5d8),
+    outline_field: rgb(0xd4d5d8),
+    edge: rgb(0xd4d5d8),
+    text: rgb(0x2e2e34),
+    secondary: rgb(0x595a63),
+    muted: rgb(0x6c6d76),
+    faint: rgb(0x81828a),
+    link: rgb(0x006dd4),
+    button_default: rgb(0xefeff1),
+    button_default_hover: rgb(0xe6e6e9),
+    reply_spine: rgb(0xb6b7bd),
+    tooltip: rgb(0x2e2e34),
+    overlay: rgb(0x000000),
+    ..BONFIRE
+};
+
 /// Catppuccin's darkest flavour, with mauve for the accent.
 const CATPPUCCIN_MOCHA: Theme = Theme {
     dark: true,
@@ -601,7 +714,7 @@ pub struct BuiltIn {
 
 /// The themes Yapfast comes with, as Appearance lists them: the dark ones, then
 /// the light ones. The palettes credited in docs/themes.md are MIT licensed.
-pub const BUILT_IN: [BuiltIn; 10] = [
+pub const BUILT_IN: [BuiltIn; 15] = [
     BuiltIn {
         id: "yap",
         name: "Yap",
@@ -611,6 +724,26 @@ pub const BUILT_IN: [BuiltIn; 10] = [
         id: "bonfire",
         name: "Bonfire",
         theme: BONFIRE,
+    },
+    BuiltIn {
+        id: "discord-onyx",
+        name: "Discord Onyx",
+        theme: DISCORD_ONYX,
+    },
+    BuiltIn {
+        id: "discord-ash",
+        name: "Discord Ash",
+        theme: DISCORD_ASH,
+    },
+    BuiltIn {
+        id: "discord-dark",
+        name: "Discord Dark",
+        theme: DISCORD_DARK,
+    },
+    BuiltIn {
+        id: "discord-auto",
+        name: "Discord Auto",
+        theme: DISCORD_DARK,
     },
     BuiltIn {
         id: "catppuccin-mocha",
@@ -636,6 +769,11 @@ pub const BUILT_IN: [BuiltIn; 10] = [
         id: "tokyo-night",
         name: "Tokyo Night",
         theme: TOKYO_NIGHT,
+    },
+    BuiltIn {
+        id: "discord-light",
+        name: "Discord Light",
+        theme: DISCORD_LIGHT,
     },
     BuiltIn {
         id: "catppuccin-latte",

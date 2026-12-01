@@ -1,11 +1,15 @@
 <p align="center">
-  <img src="packaging/icon.svg" width="96" height="96" alt="">
+  <img src="packaging/discord-clyde.svg" width="96" height="96" alt="Discord Clyde">
 </p>
 
-<h1 align="center">Yapfast</h1>
+<h1 align="center">Yapfast v2</h1>
+
+Ce dépôt contient le fork **Yapfast v2**, dont l’application Windows s’appelle **Discord(Y)**.
+Le logo Clyde provient des [ressources de marque de Discord](https://discord.com/branding).
+[Instructions Windows et licences](docs/enhanced-windows.md).
 
 <p align="center">
-  <a href="https://github.com/yapfast/yapfast/releases/latest"><img src="https://img.shields.io/github/v/release/yapfast/yapfast?label=beta&color=f0b232" alt="The latest release, a beta"></a>
+  <a href="https://github.com/yapfast/yapfast/releases/latest"><img src="https://img.shields.io/github/v/release/yapfast/yapfast?label=upstream&color=f0b232" alt="The latest release, a beta"></a>
   <a href="#get-started"><img src="https://img.shields.io/badge/Windows%20%7C%20Linux-0078D4" alt="Windows and Linux"></a>
   <a href="LICENSE"><img src="https://img.shields.io/github/license/yapfast/yapfast?color=blue" alt="License: GPL 3.0"></a>
   <a href="https://yapfast.com/discord-invite"><img src="https://img.shields.io/badge/Discord-join-5865F2?logo=discord&logoColor=white" alt="Join the Yapfast Discord server"></a>
@@ -13,7 +17,7 @@
 
 <p align="center">
   <b>A Discord client without the web browser.</b><br>
-  About 30 MB of RAM idle, where Discord's app takes 720 MB (<a href="#measured-against-discord">measured as Vesktop</a>).
+  <a href="#measured-against-discord">Upstream memory measurements</a>.
 </p>
 
 <p align="center">

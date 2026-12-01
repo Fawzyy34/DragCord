@@ -1302,6 +1302,13 @@ impl Themes {
         }
         let (id, found, parts) =
             palette::chosen(self.chosen.as_deref().or(Some(DEFAULT)), &self.custom);
+        let found = if id == "discord-auto" && self.system_mode == Mode::Light {
+            palette::find("discord-light")
+                .expect("built-in Discord Light")
+                .theme
+        } else {
+            found
+        };
         custom_theme(id, &found, parts)
     }
 
@@ -1729,7 +1736,7 @@ impl Themes {
         }
         self.system_mode = mode;
         let window = self.window;
-        let mut changed = false;
+        let mut changed = self.chosen.as_deref() == Some("discord-auto");
         for installed in self.packages_mut() {
             if installed.modes.len() < 2
                 || matches!(
@@ -4005,7 +4012,7 @@ macro_rules! from_palette {
         /// The core's `theme`, named `id`, as the window paints with it.
         pub fn theme(id: &str, theme: &palette::Theme) -> Theme {
             let mut shown = Theme::new(id, theme.dark);
-            shown.bonfire = theme.bonfire();
+            shown.bonfire = theme.bonfire() && !matches!(id, "discord-dark" | "discord-auto");
             $(shown.$name = color(theme.$name);)*
             shown.mention = color(theme.mention());
             shown.worked_out()
@@ -4758,6 +4765,22 @@ mod tests {
         assert_eq!(themes.keep_trial(data.path(), &layout).unwrap(), Some(id));
         assert!(themes.trial().is_none());
         assert_eq!(themes.chosen.as_deref(), Some("sakura"));
+    }
+
+    #[test]
+    fn discord_auto_follows_the_system_and_onyx_is_dark() {
+        let data = tempfile::tempdir().unwrap();
+        let mut themes = Themes::read(data.path(), &Layout::default());
+        themes.choose(data.path(), "discord-auto");
+        let dark = themes.shown().chat;
+        assert!(themes.system_mode_changed(Mode::Light));
+        assert_eq!(themes.shown().chat, color(palette::Colour::rgb(0xffffff)));
+        assert_eq!(themes.chosen_id(), "discord-auto");
+        assert!(themes.system_mode_changed(Mode::Dark));
+        assert_eq!(themes.shown().chat, dark);
+        themes.choose(data.path(), "discord-onyx");
+        assert_eq!(themes.shown().sidebar, color(palette::Colour::rgb(0)));
+        assert!(!themes.shown().bonfire);
     }
 
     #[test]
