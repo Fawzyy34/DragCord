@@ -454,3 +454,13 @@ impl<'a> View<'a> {
         .into()
     }
 }
+
+#[test]
+fn external_stickers_only_link_image_formats() {
+    use yapfast_core::yapfast_discord::ready::{STICKER_GIF, STICKER_LOTTIE, sticker};
+    assert!(shareable_sticker(&sticker("42", 1)));
+    assert!(shareable_sticker(&sticker("42", 2)));
+    assert!(shareable_sticker(&sticker("42", STICKER_GIF)));
+    assert!(!shareable_sticker(&sticker("42", STICKER_LOTTIE)));
+    assert!(!shareable_sticker("https://example.test/stickers/42.gif"));
+}
