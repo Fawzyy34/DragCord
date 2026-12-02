@@ -187,7 +187,7 @@ impl Proxy {
                     bail!("the SOCKS5 proxy refused the login");
                 }
             }
-            ([5, 0xff], _) => bail!("the SOCKS5 proxy accepts none of Yapfast's ways to log in"),
+            ([5, 0xff], _) => bail!("the SOCKS5 proxy accepts none of DragCord's ways to log in"),
             (other, _) => bail!("the proxy didn't answer as a SOCKS5 proxy ({other:?})"),
         }
         let mut request = vec![5, 1, 0];

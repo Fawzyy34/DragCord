@@ -400,14 +400,14 @@ fn page(captcha: &Captcha, relayed: Option<&str>) -> String {
     if (rqdata) hcaptcha.setData(id, {{ rqdata }});
   }}
   async function solved(solution) {{
-    note.textContent = "Sending it to Yapfast...";
+    note.textContent = "Sending it to DragCord...";
     try {{
       const answer = await fetch(location.pathname, {{ method: "POST", body: solution }});
       note.textContent = answer.ok
-        ? "Done. You can close this page and go back to Yapfast."
-        : "Yapfast didn't take it. Start linking again in Yapfast.";
+        ? "Done. You can close this page and go back to DragCord."
+        : "DragCord didn't take it. Start linking again in DragCord.";
     }} catch {{
-      note.textContent = "Yapfast stopped waiting. Start linking again in Yapfast.";
+      note.textContent = "DragCord stopped waiting. Start linking again in DragCord.";
     }}
   }}
 </script>

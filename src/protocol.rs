@@ -36,7 +36,7 @@ fn command(root: &Path) -> std::io::Result<Vec<String>> {
     // The upstream client detects its handler with this substring.
     if program.to_ascii_lowercase().contains("yapfast.exe") {
         return Err(std::io::Error::other(
-            "Use DragCord.exe to register Discord links alongside Yapfast.",
+            "Use DragCord.exe to register Discord links.",
         ));
     }
     let mut command = vec![program];
@@ -115,7 +115,7 @@ mod windows {
             true => {
                 if current.as_deref().is_some_and(official_yapfast) {
                     return Err(io::Error::other(
-                        "Disable Discord links in Yapfast before enabling them in Enhanced.",
+                        "Disable Discord links in the other client before enabling them in DragCord.",
                     ));
                 }
                 if current.as_deref() != Some(ours.as_str())

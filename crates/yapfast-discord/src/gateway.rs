@@ -165,7 +165,7 @@ pub struct TooManyIdentifies;
 
 impl std::fmt::Display for TooManyIdentifies {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.write_str("Yapfast started too many Discord gateway sessions within the hour")
+        f.write_str("DragCord started too many Discord gateway sessions within the hour")
     }
 }
 
@@ -624,7 +624,7 @@ impl Gateway {
         tracing::warn!(
             ?opcode,
             wait,
-            "Discord's gateway asked Yapfast to slow down"
+            "Discord's gateway asked DragCord to slow down"
         );
         if opcode != Some(REQUEST_GUILD_MEMBERS) {
             return;
@@ -1215,8 +1215,8 @@ mod tests {
             loop {
                 let message = timeout(Duration::from_secs(5), self.socket.next())
                     .await
-                    .expect("Yapfast sent nothing")
-                    .expect("Yapfast closed the connection")
+                    .expect("DragCord sent nothing")
+                    .expect("DragCord closed the connection")
                     .unwrap();
                 let Message::Text(text) = message else {
                     continue;

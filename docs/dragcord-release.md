@@ -1,3 +1,7 @@
+# DragCord 1.0.2
+
+- Rebrands the remaining voice, media, theme and system error messages.
+
 # DragCord 1.0.1
 
 - The Windows executable, installer, tray and direct-message hub use the DragCord folded emblem.

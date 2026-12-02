@@ -1384,7 +1384,7 @@ impl Discord {
         files: Vec<Vec<u8>>,
     ) -> Result<bool> {
         if files.len() != run.files.len() {
-            bail!("Yapfast lost a file of this command. Choose it again.");
+            bail!("DragCord lost a file of this command. Choose it again.");
         }
         let files = run.files.iter().cloned().zip(files).collect();
         self.interact_with_files(&interactions::Interaction::Command(run), files)
@@ -1404,7 +1404,7 @@ impl Discord {
             bail!("Only a form carries files.");
         };
         if files.len() != names.len() {
-            bail!("Yapfast lost a file of this form. Choose it again.");
+            bail!("DragCord lost a file of this form. Choose it again.");
         }
         let files = names.iter().cloned().zip(files).collect();
         self.interact_with_files(form, files).await
@@ -2644,7 +2644,7 @@ impl Discord {
         self.ask_members(guild, std::iter::once(user)).await;
         let held = self.roles(guild, user);
         if !held.iter().any(|known| known == role) {
-            bail!("Yapfast doesn't know that member's roles yet. Try again.");
+            bail!("DragCord doesn't know that member's roles yet. Try again.");
         }
         let kept: Vec<String> = held.iter().filter(|held| *held != role).cloned().collect();
         self.api.set_member_roles(guild, user, &kept).await?;

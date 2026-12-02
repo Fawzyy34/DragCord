@@ -786,7 +786,7 @@ async fn send_connected(
     }
     let chosen = chosen.unwrap_or(offered[0]);
     if !offered.contains(&chosen) {
-        bail!("Discord asked for {chosen:?} video, and Yapfast offered {offered:?}");
+        bail!("Discord asked for {chosen:?} video, and DragCord offered {offered:?}");
     }
     *lock(&shared.chosen) = Some(chosen);
     connection.codec = Some(chosen);

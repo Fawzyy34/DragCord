@@ -490,9 +490,9 @@ impl Chat {
                 tracing::warn!(error = format!("{error:#}"), "could not play a video");
                 video.loading = false;
                 video.error = Some(if audio {
-                    "Yapfast couldn't play this file.".into()
+                    "DragCord couldn't play this file.".into()
                 } else {
-                    "Yapfast couldn't play this video.".into()
+                    "DragCord couldn't play this video.".into()
                 });
                 let _ = events.send(Event::Video(Some(video)));
             }

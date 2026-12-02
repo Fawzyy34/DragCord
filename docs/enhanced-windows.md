@@ -17,7 +17,7 @@ for both channels. In About, turn on Check for updates and Include nightly build
 to opt in to nightlies.
 
 Maintainers can run DragCord nightly packages on a tag such as
-`v1.0.2-nightly.20261202.1` whose commit has the matching Cargo version.
+`v1.0.3-nightly.20261202.1` whose commit has the matching Cargo version.
 The workflow builds the Windows packages and smoke-tests the portable program.
 Download the workflow artifact, sign `SHA256SUMS.txt` offline with the DragCord
 release key and the trusted comment `yapfast <tag> SHA256SUMS.txt`, then attach
