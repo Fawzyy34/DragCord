@@ -1,6 +1,8 @@
 # Native source and notices
 
-The archive named in `SOURCE.txt` contains the tracked Yapfast Enhanced code,
+DragCord incorporates and modifies [Yapfast 0.5.0](https://github.com/yapfast/yapfast/tree/v0.5.0). The project is distributed under [GPL-3.0-or-later](../LICENSE). The release notes record the DragCord changes, and dependency notices accompany the Windows packages.
+
+The archive named in `SOURCE.txt` contains the tracked DragCord code,
 the Rust lockfile, the WebRTC wrappers, the vendored C source and build scripts.
 The Git revision and SHA-256 in `BUILD.json` identify the corresponding snapshot.
 Cargo registry packages can be obtained by name, version and checksum from Cargo.lock.

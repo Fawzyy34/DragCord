@@ -29,6 +29,8 @@
 
 [SHA-256 checksums](https://github.com/Fawzyy34/DragCord/releases/latest/download/SHA256SUMS.txt) · [Signature](https://github.com/Fawzyy34/DragCord/releases/latest/download/SHA256SUMS.txt.minisig) · [Release notes](https://github.com/Fawzyy34/DragCord/releases/latest)
 
+[Verify a download](SECURITY.md#verifying-a-download) · [Security checks](docs/security-checks.md) · [Accessibility](ACCESSIBILITY.md)
+
 ## What you can do
 
 - **Talk and share.** Use voice channels, share your screen with Go Live and watch streams in the native client.
