@@ -7086,13 +7086,20 @@ async function api(req: Request, path: string, origin: string): Promise<Response
   if (method === "POST" && path === "/users/@me/messages/search/tabs") {
     const body = await req.json();
     const tab = body.tabs?.messages;
-    if (!tab || typeof tab !== "object") return json({ message: "Missing messages tab" }, 400);
+    if (!tab || tab.limit !== 25 || "offset" in tab || !("cursor" in tab) ||
+        body.track_exact_total_hits !== false) {
+      return json({ message: "Expected cursor pagination for private messages", code: 50035 }, 400);
+    }
+    const offset = tab.cursor === null ? 0 : Number(/^page:(\d+)$/.exec(tab.cursor)?.[1]);
+    if (!Number.isSafeInteger(offset)) return json({ message: "Invalid private-search cursor", code: 50035 }, 400);
     if (!indexed.has(path)) {
       indexed.add(path);
       return stillIndexing();
     }
     const query = new URL(url);
+    query.searchParams.set("offset", String(offset));
     for (const [key, items] of Object.entries(tab)) {
+      if (key === "cursor" || key === "limit") continue;
       for (const item of Array.isArray(items) ? items : [items]) query.searchParams.append(key, String(item));
     }
     const matches = [...privates].filter(([, channel]) => !channel.request)
@@ -7100,10 +7107,12 @@ async function api(req: Request, path: string, origin: string): Promise<Response
       .filter(searchFilter(query))
       .sort((a, b) => Number(BigInt(b.id) - BigInt(a.id)));
     const page = await searchPage(query, matches, (message) => wireMessage(message, origin)).json();
+    const next = offset + page.messages.length;
     return json({
       analytics_id: "fake",
       doing_deep_historical_index: false,
-      tabs: { messages: { messages: page.messages, total_results: page.total_results, channels: [], cursor: {}, time_spent_ms: 1 } },
+      tabs: { messages: { messages: page.messages, total_results: page.total_results, channels: [],
+        cursor: next < matches.length ? "page:" + next : {}, time_spent_ms: 1 } },
     });
   }
 

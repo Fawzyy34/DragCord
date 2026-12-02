@@ -120,6 +120,7 @@ impl Application {
         };
         search.sort = sort;
         search.page = 0;
+        search.private_pages.clear();
         search.loading = true;
         search.error = None;
         vec![search_command(search)]
@@ -158,7 +159,17 @@ impl Application {
                 hits,
                 words,
                 indexing_older,
+                next_cursor,
             }) => {
+                if search.place == discord::ALL_DMS && search.page + 1 < SEARCH_PAGES {
+                    let next_page = search.page + 1;
+                    if search.private_pages.get(&next_page) != next_cursor.as_ref() {
+                        search.private_pages.split_off(&next_page);
+                        if let Some(cursor) = next_cursor {
+                            search.private_pages.insert(next_page, cursor);
+                        }
+                    }
+                }
                 search.indexing_older = indexing_older;
                 search.total = total;
                 search.words = words;
@@ -261,5 +272,6 @@ fn search_command(search: &Search) -> Effect {
         query: search.query.clone(),
         sort: search.sort,
         offset: search.page * SEARCH_PAGE,
+        cursor: search.private_pages.get(&search.page).cloned(),
     }))
 }

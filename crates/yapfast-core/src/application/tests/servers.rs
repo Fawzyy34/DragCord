@@ -347,6 +347,7 @@ fn a_server_search_stays_open_in_its_channels_and_jumps_into_them() {
             hits: vec![hit("discord:10:13", "d:7"), hit("discord:10:11", "d:5")],
             words: "plan".into(),
             indexing_older: false,
+            next_cursor: None,
         }),
     });
     assert_eq!(app.state.search_shown().unwrap().results.len(), 2);

@@ -301,14 +301,31 @@ async fn opens_dms_and_searches_pins() {
         let discord = discord.clone();
         async move {
             let channel = channel.as_deref();
-            match discord.search(&guild, channel, text, sort, 0, &|| {}).await {
+            match discord
+                .search(
+                    &guild,
+                    channel,
+                    text,
+                    sort,
+                    yapfast_discord::search::Page::Offset(0),
+                    &|| {},
+                )
+                .await
+            {
                 Ok(Searched::Found(found)) => found,
                 other => panic!("{other:?}"),
             }
         }
     };
     let found = match discord
-        .search(PRIVATE, Some(&dm_bob), "SEE", Sort::Newest, 0, &waited)
+        .search(
+            PRIVATE,
+            Some(&dm_bob),
+            "SEE",
+            Sort::Newest,
+            yapfast_discord::search::Page::Offset(0),
+            &waited,
+        )
         .await
         .unwrap()
     {

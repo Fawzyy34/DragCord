@@ -1545,6 +1545,7 @@ pub enum Searched {
         hits: Vec<SearchHit>,
         words: String,
         indexing_older: bool,
+        next_cursor: Option<serde_json::Value>,
     },
     /// Discord is indexing what's searched: it'll be asked `again`, or it
     /// was asked as often as its client asks.
@@ -3349,6 +3350,7 @@ pub enum DiscordCommand {
         query: String,
         sort: SearchSort,
         offset: u32,
+        cursor: Option<serde_json::Value>,
     },
     /// Make a Discord group DM with these users, or with `room`, add them to
     /// that group; [`Event::GroupChanged`] follows.

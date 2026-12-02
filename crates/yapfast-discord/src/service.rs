@@ -314,6 +314,7 @@ pub struct Reactor {
 #[derive(Debug, Default)]
 pub struct Found {
     pub total: u32,
+    pub next_cursor: Option<Value>,
     pub messages: Vec<Message>,
     /// Discord is still indexing older messages, so it may find more
     /// later: its `doing_deep_historical_index`.
@@ -1666,7 +1667,7 @@ impl Discord {
         channel: Option<&str>,
         text: &str,
         sort: search::Sort,
-        offset: u32,
+        page: search::Page<'_>,
         indexing: &(dyn Fn() + Send + Sync),
     ) -> Result<Searched> {
         let in_server = server(guild);
@@ -1681,12 +1682,14 @@ impl Discord {
             .unwrap_or_default();
         let mut attempts = 0;
         loop {
-            let answer = match (in_server, channel) {
-                (None, None) => self.api.search_private(&params, sort, offset).await?,
-                (server, channel) => {
+            let answer = match page {
+                search::Page::Private(cursor) => {
+                    self.api.search_private(&params, sort, cursor).await?
+                }
+                search::Page::Offset(offset) => {
                     self.api
                         .search(
-                            server,
+                            in_server,
                             channel.unwrap_or_default(),
                             &params,
                             sort,
@@ -1732,7 +1735,13 @@ impl Discord {
                 .into_iter()
                 .filter_map(|mut page| page.get_mut(0).map(serde_json::Value::take))
                 .collect();
+            let next_cursor = match answer["cursor"].take() {
+                Value::String(cursor) if !cursor.is_empty() => Some(Value::String(cursor)),
+                Value::Object(cursor) if !cursor.is_empty() => Some(Value::Object(cursor)),
+                _ => None,
+            };
             return Ok(Searched::Found(Found {
+                next_cursor,
                 total: answer["total_results"].as_u64().unwrap_or_default() as u32,
                 indexing_older: answer["doing_deep_historical_index"]
                     .as_bool()

@@ -522,6 +522,7 @@ fn search_results_show_their_count_channel_pages_and_a_sort_menu() {
             hits,
             words: "plan".into(),
             indexing_older: false,
+            next_cursor: None,
         }),
     };
     app.client.apply(page(
@@ -578,6 +579,7 @@ fn search_results_show_their_count_channel_pages_and_a_sort_menu() {
             hits: vec![hit(1, false), hit(2, false)],
             words: "plan".into(),
             indexing_older: false,
+            next_cursor: None,
         }),
     });
     let _ = app.sync();

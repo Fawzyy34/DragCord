@@ -811,6 +811,27 @@ fn private_search_uses_account_scope_and_ignores_local_responses() {
     let search = app.state.search_shown().unwrap();
     assert!(search.loading);
     assert!(search.error.is_none());
+
+    let cursor = serde_json::json!({"type": "timestamp", "timestamp": "42"});
+    app.apply(Event::Found {
+        place: discord::ALL_DMS.into(),
+        query: "trip".into(),
+        sort: chat::SearchSort::Newest,
+        offset: 0,
+        result: Ok(chat::Searched::Page {
+            total: 1,
+            hits: vec![],
+            words: "trip".into(),
+            indexing_older: false,
+            next_cursor: Some(cursor.clone()),
+        }),
+    });
+    assert_eq!(app.state.search_shown().unwrap().pages(), 2);
+    assert!(matches!(
+        app.dispatch(Action::SearchPage(1)).as_slice(),
+        [Effect::Backend(Command::Discord(DiscordCommand::Search { offset: SEARCH_PAGE, cursor: Some(sent), .. }))]
+            if *sent == cursor
+    ));
 }
 
 #[test]
@@ -826,6 +847,7 @@ fn a_dm_search_loads_its_results_a_page_at_a_time() {
             query,
             sort: chat::SearchSort::Newest,
             offset: 0,
+            cursor: None,
         }))] if *place == dm && query == "trip"
     ));
     let page = |from: u32, count: u32| -> Vec<chat::SearchHit> {
@@ -849,6 +871,7 @@ fn a_dm_search_loads_its_results_a_page_at_a_time() {
                     hits,
                     words: "trip".into(),
                     indexing_older: false,
+                    next_cursor: None,
                 }),
             }
         };

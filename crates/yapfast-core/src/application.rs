@@ -330,6 +330,7 @@ pub const RECENT_MENTIONS: usize = 100;
 /// which stays open while its channels do.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Search {
+    pub private_pages: std::collections::BTreeMap<u32, serde_json::Value>,
     /// Where it looks: a DM's room id, or a Discord server's id.
     pub place: String,
     pub query: String,
@@ -361,6 +362,12 @@ pub const SEARCH_PAGES: u32 = 400;
 impl Search {
     /// How many pages its results take, at most [`SEARCH_PAGES`].
     pub fn pages(&self) -> u32 {
+        if self.place == discord::ALL_DMS {
+            return self
+                .private_pages
+                .last_key_value()
+                .map_or(1, |(page, _)| page + 1);
+        }
         self.total
             .min(SEARCH_PAGE * SEARCH_PAGES)
             .div_ceil(SEARCH_PAGE)

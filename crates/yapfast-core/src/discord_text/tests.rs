@@ -1999,6 +1999,7 @@ async fn a_server_channels_pins_and_search_show_its_members() {
             query: query.into(),
             sort: chat::SearchSort::Newest,
             offset: 0,
+            cursor: None,
         })
     };
     let found = |event| match event {
@@ -2039,6 +2040,7 @@ async fn a_server_channels_pins_and_search_show_its_members() {
         query: "from:bob".into(),
         sort: chat::SearchSort::Newest,
         offset: 0,
+        cursor: None,
     });
     let (_, hits) = found(run(Some(all_dms)).await).unwrap();
     assert!(hits.iter().any(|hit| hit.message.body == "I'm in"));

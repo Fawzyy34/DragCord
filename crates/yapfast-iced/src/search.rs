@@ -17,7 +17,7 @@ use iced::{
     widget::{column, container, operation, row, text, text_input},
 };
 use yapfast_core::{
-    application::{Action, AppState, SEARCH_PAGE, SEARCH_PAGES, Search},
+    application::{Action, AppState, SEARCH_PAGES, Search},
     chat::SearchSort,
     discord,
     search_words::Words,
@@ -903,6 +903,7 @@ pub fn view<'a>(searching: &'a Searching, cx: Ctx<'a>) -> Option<Element<'a, Mes
         bar(theme.line, Length::Fill, 1),
     ];
     let note = match &search.error {
+        Some(error) if search.place == discord::ALL_DMS => Some(error.as_str()),
         Some(_) => Some("We dropped the magnifying glass. Can you try searching again?"),
         // Discord's words while it indexes, before it finds anything.
         None if search.indexing && search.results.is_empty() => Some(if server {
@@ -996,7 +997,7 @@ pub fn view<'a>(searching: &'a Searching, cx: Ctx<'a>) -> Option<Element<'a, Mes
             .center_x(Length::Fill),
         );
     }
-    if search.total > SEARCH_PAGE {
+    if search.pages() > 1 {
         list = list.push(pages(cx, search));
     }
     let mut body = column![head];

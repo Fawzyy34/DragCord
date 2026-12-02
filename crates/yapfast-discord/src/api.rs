@@ -111,9 +111,15 @@ pub enum Searched {
     Indexing(Option<u64>),
 }
 
-fn private_search_body(params: &[(&str, String)], sort: search::Sort, offset: u32) -> Value {
-    let mut tab = serde_json::Map::new();
-    tab.insert("offset".into(), json!(offset));
+fn private_search_body(
+    params: &[(&str, String)],
+    sort: search::Sort,
+    cursor: Option<&Value>,
+) -> Value {
+    let mut tab = serde_json::Map::from_iter([
+        ("limit".into(), json!(search::PAGE_SIZE)),
+        ("cursor".into(), cursor.cloned().unwrap_or(Value::Null)),
+    ]);
     for (name, value) in params.iter().chain(&sort.params()) {
         match *name {
             "pinned" => {
@@ -138,27 +144,39 @@ fn private_search_body(params: &[(&str, String)], sort: search::Sort, offset: u3
             _ => {}
         }
     }
-    json!({ "tabs": { "messages": tab } })
+    json!({ "tabs": { "messages": tab }, "track_exact_total_hits": false })
 }
 
 #[test]
-fn private_search_preserves_filter_types_and_page() {
-    assert_eq!(
-        private_search_body(
-            &[
-                ("content", "weekend".into()),
-                ("author_id", "12".into()),
-                ("author_id", "34".into()),
-                ("pinned", "false".into())
-            ],
-            search::Sort::Oldest,
-            25,
-        ),
-        json!({"tabs": {"messages": {
+fn private_search_sends_a_null_cursor_then_the_unmodified_server_cursor() {
+    let expected = json!({
+        "tabs": {"messages": {
             "content": "weekend", "author_id": ["12", "34"], "pinned": false,
-            "sort_by": "timestamp", "sort_order": "asc", "offset": 25
-        }}})
+            "sort_by": "timestamp", "sort_order": "asc", "limit": 25, "cursor": null
+        }},
+        "track_exact_total_hits": false
+    });
+    let terms = [
+        ("content", "weekend".into()),
+        ("author_id", "12".into()),
+        ("author_id", "34".into()),
+        ("pinned", "false".into()),
+    ];
+    assert_eq!(
+        private_search_body(&terms, search::Sort::Oldest, None),
+        expected
     );
+    for cursor in [
+        json!("opaque-next-page"),
+        json!({"type": "timestamp", "timestamp": "42"}),
+    ] {
+        let mut next = expected.clone();
+        next["tabs"]["messages"]["cursor"] = cursor.clone();
+        assert_eq!(
+            private_search_body(&terms, search::Sort::Oldest, Some(&cursor)),
+            next
+        );
+    }
 }
 
 /// How many audit log entries Audit Log fetches at a time, as Discord's
@@ -1250,11 +1268,11 @@ impl Api {
         &self,
         params: &[(&str, String)],
         sort: search::Sort,
-        offset: u32,
+        cursor: Option<&Value>,
     ) -> Result<Searched> {
         let request = with_json(
             self.request(Method::POST, "/users/@me/messages/search/tabs"),
-            &private_search_body(params, sort, offset),
+            &private_search_body(params, sort, cursor),
         );
         let response = self.execute(request).await?;
         let status = response.status();

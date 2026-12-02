@@ -1,3 +1,7 @@
+# DragCord 1.0.3
+
+- All DMs starts without an offset and follows Discord's search cursor for later pages. The result pane shows actionable search errors.
+
 # DragCord 1.0.2
 
 - Rebrands the remaining voice, media, theme and system error messages.

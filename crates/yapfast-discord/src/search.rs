@@ -12,6 +12,15 @@
 
 use chrono::{DateTime, Datelike, Days, Months, NaiveDate, TimeZone};
 
+/// How many hits a message search requests per page.
+pub const PAGE_SIZE: u32 = 25;
+
+/// The position in a channel/server search or in a search across all DMs.
+pub enum Page<'a> {
+    Offset(u32),
+    Private(Option<&'a serde_json::Value>),
+}
+
 /// The order results come in, as the results' Sort menu offers it.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub enum Sort {

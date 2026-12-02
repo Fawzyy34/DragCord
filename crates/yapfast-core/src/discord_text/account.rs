@@ -990,8 +990,10 @@ pub(super) fn command(
         query,
         sort,
         offset,
+        cursor,
     }) = command
     {
+        let all_dms = place == discord::ALL_DMS;
         // A DM is searched on its own, and a server as a whole.
         let scope = discord::parse_room(&place)
             .map(|(guild, channel)| (guild.to_owned(), Some(channel.to_owned())))
@@ -1022,8 +1024,13 @@ pub(super) fn command(
                         SearchSort::Oldest => yapfast_discord::search::Sort::Oldest,
                         SearchSort::Relevant => yapfast_discord::search::Sort::Relevant,
                     };
+                    let page = if all_dms {
+                        yapfast_discord::search::Page::Private(cursor.as_ref())
+                    } else {
+                        yapfast_discord::search::Page::Offset(offset)
+                    };
                     let searched = discord
-                        .search(&guild, channel.as_deref(), &query, sort, offset, &indexing)
+                        .search(&guild, channel.as_deref(), &query, sort, page, &indexing)
                         .await;
                     let result = match searched {
                         Ok(yapfast_discord::service::Searched::Found(page)) => {
@@ -1041,6 +1048,7 @@ pub(super) fn command(
                                 hits,
                                 words: page.words,
                                 indexing_older: page.indexing_older,
+                                next_cursor: page.next_cursor,
                             })
                         }
                         Ok(yapfast_discord::service::Searched::Indexing) => {
