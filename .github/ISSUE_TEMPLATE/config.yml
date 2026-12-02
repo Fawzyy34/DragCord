@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Windows setup and update help
+    url: https://github.com/Fawzyy34/DragCord/blob/main/docs/enhanced-windows.md
+    about: Installation, portable profiles, signed updates and available settings.
+  - name: Architecture and contributing
+    url: https://github.com/Fawzyy34/DragCord/blob/main/CONTRIBUTING.md
+    about: Build and test DragCord or submit a change.

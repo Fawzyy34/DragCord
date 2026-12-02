@@ -1,0 +1,525 @@
+{
+  "from_variants@1.0.2": {
+    "license_files": [
+      "SPDX-Apache-2.0.txt",
+      "SPDX-MIT.txt"
+    ],
+    "sources": [
+      "https://docs.rs/crate/from_variants/1.0.2/source/Cargo.toml.orig",
+      "https://github.com/spdx/license-list-data/blob/main/text/Apache-2.0.txt",
+      "https://github.com/spdx/license-list-data/blob/main/text/MIT.txt"
+    ],
+    "license_text_from": "SPDX, package license expression as published"
+  },
+  "from_variants_impl@1.0.2": {
+    "license_files": [
+      "SPDX-Apache-2.0.txt",
+      "SPDX-MIT.txt"
+    ],
+    "sources": [
+      "https://docs.rs/crate/from_variants_impl/1.0.2/source/Cargo.toml.orig",
+      "https://github.com/spdx/license-list-data/blob/main/text/Apache-2.0.txt",
+      "https://github.com/spdx/license-list-data/blob/main/text/MIT.txt"
+    ],
+    "license_text_from": "SPDX, package license expression as published"
+  },
+  "clipboard-win@5.4.3": {
+    "license_files": [
+      "DoumanAsh-clipboard-win-ed27008ae-LICENSE"
+    ],
+    "sources": [
+      "https://github.com/DoumanAsh/clipboard-win/blob/ed27008ae5d1f10cfbb266de039f0fb35fd05a56/LICENSE"
+    ],
+    "license_text_from": "upstream at the package source revision"
+  },
+  "gl_generator@0.14.0": {
+    "license_files": [
+      "brendanzab-gl-rs-d64569567-LICENSE"
+    ],
+    "sources": [
+      "https://github.com/brendanzab/gl-rs/blob/ea503e8d5fb6d73c6030e6191ce738cd3bf3433e/LICENSE"
+    ],
+    "license_text_from": "upstream at the package source revision"
+  },
+  "gpu-descriptor@0.3.2": {
+    "license_files": [
+      "zakarumych-gpu-descriptor-9eca5fed0-COPYING"
+    ],
+    "sources": [
+      "https://github.com/zakarumych/gpu-descriptor/blob/bb28b4e55b742e0ea3e7a0968e7ee6287ba0e06a/COPYING"
+    ],
+    "license_text_from": "upstream at the package source revision"
+  },
+  "gpu-descriptor-types@0.2.0": {
+    "license_files": [
+      "zakarumych-gpu-descriptor-9eca5fed0-COPYING"
+    ],
+    "sources": [
+      "https://github.com/zakarumych/gpu-descriptor/blob/bb28b4e55b742e0ea3e7a0968e7ee6287ba0e06a/COPYING"
+    ],
+    "license_text_from": "upstream at the package source revision"
+  },
+  "gpu-alloc@0.6.2": {
+    "license_files": [
+      "zakarumych-gpu-alloc-1787983c0-COPYING"
+    ],
+    "sources": [
+      "https://github.com/zakarumych/gpu-alloc/blob/61020bdcb4eb04fca6bbf748aeb9570e859236e0/COPYING"
+    ],
+    "license_text_from": "upstream at the package source revision"
+  },
+  "gpu-alloc-types@0.3.1": {
+    "license_files": [
+      "zakarumych-gpu-alloc-1787983c0-COPYING"
+    ],
+    "sources": [
+      "https://github.com/zakarumych/gpu-alloc/blob/61020bdcb4eb04fca6bbf748aeb9570e859236e0/COPYING"
+    ],
+    "license_text_from": "upstream at the package source revision"
+  },
+  "device-info@0.1.1": {
+    "license_files": [
+      "livekit-rust-sdks-261eeb9e9-LICENSE",
+      "livekit-rust-sdks-692adc992-NOTICE"
+    ],
+    "sources": [
+      "https://github.com/livekit/rust-sdks/blob/db06213ede5227c406116a27b3c08f4f6089b2d9/LICENSE",
+      "https://github.com/livekit/rust-sdks/blob/db06213ede5227c406116a27b3c08f4f6089b2d9/NOTICE"
+    ],
+    "license_text_from": "upstream at the package source revision"
+  },
+  "hexf-parse@0.2.1": {
+    "license_files": [
+      "SPDX-CC0-1.0.txt"
+    ],
+    "sources": [
+      "https://docs.rs/crate/hexf-parse/0.2.1/source/Cargo.toml.orig",
+      "https://github.com/spdx/license-list-data/blob/main/text/CC0-1.0.txt"
+    ],
+    "license_text_from": "SPDX, package license expression as published"
+  },
+  "khronos_api@3.1.0": {
+    "license_files": [
+      "brendanzab-gl-rs-d64569567-LICENSE"
+    ],
+    "sources": [
+      "https://github.com/brendanzab/gl-rs/blob/ea503e8d5fb6d73c6030e6191ce738cd3bf3433e/LICENSE"
+    ],
+    "license_text_from": "upstream at the package source revision"
+  },
+  "libcrux-intrinsics@0.0.6": {
+    "license_files": [
+      "cryspen-libcrux-b9000b9bd-LICENSE",
+      "cryspen-libcrux-e37060b8f-LICENSE-MIT"
+    ],
+    "sources": [
+      "https://github.com/cryspen/libcrux/blob/5732f8d113972da8ce19d3f9dd7763a0409b1c25/LICENSE",
+      "https://github.com/cryspen/libcrux/blob/5732f8d113972da8ce19d3f9dd7763a0409b1c25/LICENSE-MIT"
+    ],
+    "license_text_from": "upstream at the package source revision"
+  },
+  "libcrux-traits@0.0.6": {
+    "license_files": [
+      "cryspen-libcrux-b9000b9bd-LICENSE",
+      "cryspen-libcrux-e37060b8f-LICENSE-MIT"
+    ],
+    "sources": [
+      "https://github.com/cryspen/libcrux/blob/5732f8d113972da8ce19d3f9dd7763a0409b1c25/LICENSE",
+      "https://github.com/cryspen/libcrux/blob/5732f8d113972da8ce19d3f9dd7763a0409b1c25/LICENSE-MIT"
+    ],
+    "license_text_from": "upstream at the package source revision"
+  },
+  "iced_widget@0.14.2": {
+    "license_files": [
+      "iced-rs-iced-f1148e26e-LICENSE"
+    ],
+    "sources": [
+      "https://github.com/iced-rs/iced/blob/54abf81d13fec06d4d9ac754b03ce2c3313e8a1f/LICENSE"
+    ],
+    "license_text_from": "upstream at the package source revision"
+  },
+  "iced_winit@0.14.1": {
+    "license_files": [
+      "iced-rs-iced-f1148e26e-LICENSE"
+    ],
+    "sources": [
+      "https://github.com/iced-rs/iced/blob/54abf81d13fec06d4d9ac754b03ce2c3313e8a1f/LICENSE"
+    ],
+    "license_text_from": "upstream at the package source revision"
+  },
+  "iced_core@0.14.0": {
+    "license_files": [
+      "iced-rs-iced-f1148e26e-LICENSE"
+    ],
+    "sources": [
+      "https://github.com/iced-rs/iced/blob/54abf81d13fec06d4d9ac754b03ce2c3313e8a1f/LICENSE"
+    ],
+    "license_text_from": "upstream at the package source revision"
+  },
+  "iced_debug@0.14.0": {
+    "license_files": [
+      "iced-rs-iced-f1148e26e-LICENSE"
+    ],
+    "sources": [
+      "https://github.com/iced-rs/iced/blob/54abf81d13fec06d4d9ac754b03ce2c3313e8a1f/LICENSE"
+    ],
+    "license_text_from": "upstream at the package source revision"
+  },
+  "iced_futures@0.14.0": {
+    "license_files": [
+      "iced-rs-iced-f1148e26e-LICENSE"
+    ],
+    "sources": [
+      "https://github.com/iced-rs/iced/blob/54abf81d13fec06d4d9ac754b03ce2c3313e8a1f/LICENSE"
+    ],
+    "license_text_from": "upstream at the package source revision"
+  },
+  "iced_graphics@0.14.0": {
+    "license_files": [
+      "iced-rs-iced-f1148e26e-LICENSE"
+    ],
+    "sources": [
+      "https://github.com/iced-rs/iced/blob/54abf81d13fec06d4d9ac754b03ce2c3313e8a1f/LICENSE"
+    ],
+    "license_text_from": "upstream at the package source revision"
+  },
+  "iced_program@0.14.0": {
+    "license_files": [
+      "iced-rs-iced-f1148e26e-LICENSE"
+    ],
+    "sources": [
+      "https://github.com/iced-rs/iced/blob/54abf81d13fec06d4d9ac754b03ce2c3313e8a1f/LICENSE"
+    ],
+    "license_text_from": "upstream at the package source revision"
+  },
+  "iced_renderer@0.14.0": {
+    "license_files": [
+      "iced-rs-iced-f1148e26e-LICENSE"
+    ],
+    "sources": [
+      "https://github.com/iced-rs/iced/blob/54abf81d13fec06d4d9ac754b03ce2c3313e8a1f/LICENSE"
+    ],
+    "license_text_from": "upstream at the package source revision"
+  },
+  "iced_runtime@0.14.0": {
+    "license_files": [
+      "iced-rs-iced-f1148e26e-LICENSE"
+    ],
+    "sources": [
+      "https://github.com/iced-rs/iced/blob/54abf81d13fec06d4d9ac754b03ce2c3313e8a1f/LICENSE"
+    ],
+    "license_text_from": "upstream at the package source revision"
+  },
+  "hpke-rs@0.6.1": {
+    "license_files": [
+      "SPDX-MPL-2.0.txt"
+    ],
+    "sources": [
+      "https://docs.rs/crate/hpke-rs/0.6.1/source/Cargo.toml.orig",
+      "https://github.com/spdx/license-list-data/blob/main/text/MPL-2.0.txt"
+    ],
+    "license_text_from": "SPDX, package license expression as published"
+  },
+  "hpke-rs-crypto@0.6.1": {
+    "license_files": [
+      "SPDX-MPL-2.0.txt"
+    ],
+    "sources": [
+      "https://docs.rs/crate/hpke-rs-crypto/0.6.1/source/Cargo.toml.orig",
+      "https://github.com/spdx/license-list-data/blob/main/text/MPL-2.0.txt"
+    ],
+    "license_text_from": "SPDX, package license expression as published"
+  },
+  "hpke-rs-rust-crypto@0.6.1": {
+    "license_files": [
+      "SPDX-MPL-2.0.txt"
+    ],
+    "sources": [
+      "https://docs.rs/crate/hpke-rs-rust-crypto/0.6.1/source/Cargo.toml.orig",
+      "https://github.com/spdx/license-list-data/blob/main/text/MPL-2.0.txt"
+    ],
+    "license_text_from": "SPDX, package license expression as published"
+  },
+  "hax-lib@0.3.6": {
+    "license_files": [
+      "hacspec-hax-9b7b24ebd-LICENSE"
+    ],
+    "sources": [
+      "https://github.com/hacspec/hax/blob/87ba96831ecfeb7dbb54efcf97036fbc5f25bc71/LICENSE"
+    ],
+    "license_text_from": "upstream at the package source revision"
+  },
+  "hax-lib-macros@0.3.6": {
+    "license_files": [
+      "hacspec-hax-9b7b24ebd-LICENSE"
+    ],
+    "sources": [
+      "https://github.com/hacspec/hax/blob/87ba96831ecfeb7dbb54efcf97036fbc5f25bc71/LICENSE"
+    ],
+    "license_text_from": "upstream at the package source revision"
+  },
+  "openmls_basic_credential@0.5.0": {
+    "license_files": [
+      "openmls-openmls-1f2a3262d-LICENSE"
+    ],
+    "sources": [
+      "https://github.com/openmls/openmls/blob/6b85f0edc560b4fe0f5b9266092947a774614f3f/LICENSE"
+    ],
+    "license_text_from": "upstream at the package source revision"
+  },
+  "openmls_memory_storage@0.5.0": {
+    "license_files": [
+      "openmls-openmls-1f2a3262d-LICENSE"
+    ],
+    "sources": [
+      "https://github.com/openmls/openmls/blob/6b85f0edc560b4fe0f5b9266092947a774614f3f/LICENSE"
+    ],
+    "license_text_from": "upstream at the package source revision"
+  },
+  "openmls_traits@0.5.0": {
+    "license_files": [
+      "openmls-openmls-1f2a3262d-LICENSE"
+    ],
+    "sources": [
+      "https://github.com/openmls/openmls/blob/6b85f0edc560b4fe0f5b9266092947a774614f3f/LICENSE"
+    ],
+    "license_text_from": "upstream at the package source revision"
+  },
+  "libwebrtc@0.3.38": {
+    "license_files": [
+      "livekit-rust-sdks-261eeb9e9-LICENSE",
+      "livekit-rust-sdks-692adc992-NOTICE"
+    ],
+    "sources": [
+      "https://github.com/livekit/rust-sdks/blob/db06213ede5227c406116a27b3c08f4f6089b2d9/LICENSE",
+      "https://github.com/livekit/rust-sdks/blob/db06213ede5227c406116a27b3c08f4f6089b2d9/NOTICE"
+    ],
+    "license_text_from": "upstream at the package source revision"
+  },
+  "livekit@0.7.48": {
+    "license_files": [
+      "livekit-rust-sdks-261eeb9e9-LICENSE",
+      "livekit-rust-sdks-692adc992-NOTICE"
+    ],
+    "sources": [
+      "https://github.com/livekit/rust-sdks/blob/db06213ede5227c406116a27b3c08f4f6089b2d9/LICENSE",
+      "https://github.com/livekit/rust-sdks/blob/db06213ede5227c406116a27b3c08f4f6089b2d9/NOTICE"
+    ],
+    "license_text_from": "upstream at the package source revision"
+  },
+  "livekit-api@0.5.3": {
+    "license_files": [
+      "livekit-rust-sdks-261eeb9e9-LICENSE",
+      "livekit-rust-sdks-692adc992-NOTICE"
+    ],
+    "sources": [
+      "https://github.com/livekit/rust-sdks/blob/db06213ede5227c406116a27b3c08f4f6089b2d9/LICENSE",
+      "https://github.com/livekit/rust-sdks/blob/db06213ede5227c406116a27b3c08f4f6089b2d9/NOTICE"
+    ],
+    "license_text_from": "upstream at the package source revision"
+  },
+  "livekit-datatrack@0.1.9": {
+    "license_files": [
+      "livekit-rust-sdks-261eeb9e9-LICENSE",
+      "livekit-rust-sdks-692adc992-NOTICE"
+    ],
+    "sources": [
+      "https://github.com/livekit/rust-sdks/blob/db06213ede5227c406116a27b3c08f4f6089b2d9/LICENSE",
+      "https://github.com/livekit/rust-sdks/blob/db06213ede5227c406116a27b3c08f4f6089b2d9/NOTICE"
+    ],
+    "license_text_from": "upstream at the package source revision"
+  },
+  "nom-language@0.1.0": {
+    "license_files": [
+      "rust-bakery-nom-88557e44e-LICENSE"
+    ],
+    "sources": [
+      "https://github.com/rust-bakery/nom/blob/2cec1b3e4c9ccac62c902d60c00de6d1549ccbe1/LICENSE"
+    ],
+    "license_text_from": "upstream at the package source revision"
+  },
+  "openmls@0.8.3": {
+    "license_files": [
+      "openmls-openmls-1f4b2f14d-LICENSE"
+    ],
+    "sources": [
+      "https://github.com/openmls/openmls/blob/1f4b2f14da510c2fdada5d1bbf2cdbe20dd2cf73/LICENSE"
+    ],
+    "license_text_from": "upstream at the package source revision"
+  },
+  "openmls_rust_crypto@0.5.1": {
+    "license_files": [
+      "openmls-openmls-1f2a3262d-LICENSE"
+    ],
+    "sources": [
+      "https://github.com/openmls/openmls/blob/6b85f0edc560b4fe0f5b9266092947a774614f3f/LICENSE"
+    ],
+    "license_text_from": "upstream at the package source revision"
+  },
+  "livekit-runtime@0.4.0": {
+    "license_files": [
+      "livekit-rust-sdks-261eeb9e9-LICENSE",
+      "livekit-rust-sdks-692adc992-NOTICE"
+    ],
+    "sources": [
+      "https://github.com/livekit/rust-sdks/blob/db06213ede5227c406116a27b3c08f4f6089b2d9/LICENSE",
+      "https://github.com/livekit/rust-sdks/blob/db06213ede5227c406116a27b3c08f4f6089b2d9/NOTICE"
+    ],
+    "license_text_from": "upstream at the package source revision"
+  },
+  "libcrux-platform@0.0.3": {
+    "license_files": [
+      "cryspen-libcrux-b9000b9bd-LICENSE",
+      "cryspen-libcrux-e37060b8f-LICENSE-MIT"
+    ],
+    "sources": [
+      "https://github.com/cryspen/libcrux/blob/5732f8d113972da8ce19d3f9dd7763a0409b1c25/LICENSE",
+      "https://github.com/cryspen/libcrux/blob/5732f8d113972da8ce19d3f9dd7763a0409b1c25/LICENSE-MIT"
+    ],
+    "license_text_from": "upstream at the package source revision"
+  },
+  "libcrux-secrets@0.0.5": {
+    "license_files": [
+      "cryspen-libcrux-b9000b9bd-LICENSE",
+      "cryspen-libcrux-e37060b8f-LICENSE-MIT"
+    ],
+    "sources": [
+      "https://github.com/cryspen/libcrux/blob/5732f8d113972da8ce19d3f9dd7763a0409b1c25/LICENSE",
+      "https://github.com/cryspen/libcrux/blob/5732f8d113972da8ce19d3f9dd7763a0409b1c25/LICENSE-MIT"
+    ],
+    "license_text_from": "upstream at the package source revision"
+  },
+  "libcrux-sha3@0.0.8": {
+    "license_files": [
+      "cryspen-libcrux-b9000b9bd-LICENSE",
+      "cryspen-libcrux-e37060b8f-LICENSE-MIT"
+    ],
+    "sources": [
+      "https://github.com/cryspen/libcrux/blob/5732f8d113972da8ce19d3f9dd7763a0409b1c25/LICENSE",
+      "https://github.com/cryspen/libcrux/blob/5732f8d113972da8ce19d3f9dd7763a0409b1c25/LICENSE-MIT"
+    ],
+    "license_text_from": "upstream at the package source revision"
+  },
+  "profiling@1.0.18": {
+    "license_files": [
+      "aclysma-profiling-139dce95d-LICENSE-APACHE",
+      "aclysma-profiling-6a84e059a-LICENSE-MIT"
+    ],
+    "sources": [
+      "https://github.com/aclysma/profiling/blob/8271551172eb6fa4cba47369aedd93790c623df9/LICENSE-APACHE",
+      "https://github.com/aclysma/profiling/blob/8271551172eb6fa4cba47369aedd93790c623df9/LICENSE-MIT"
+    ],
+    "license_text_from": "upstream at the package source revision"
+  },
+  "serenity-voice-model@0.3.0": {
+    "license_files": [
+      "SPDX-ISC.txt"
+    ],
+    "sources": [
+      "https://docs.rs/crate/serenity-voice-model/0.3.0/source/Cargo.toml.orig",
+      "https://github.com/spdx/license-list-data/blob/main/text/ISC.txt"
+    ],
+    "license_text_from": "SPDX, package license expression as published"
+  },
+  "realfft@3.5.0": {
+    "license_files": [
+      "SPDX-MIT.txt"
+    ],
+    "sources": [
+      "https://docs.rs/crate/realfft/3.5.0/source/Cargo.toml.orig",
+      "https://github.com/spdx/license-list-data/blob/main/text/MIT.txt"
+    ],
+    "license_text_from": "SPDX, package license expression as published"
+  },
+  "svg_fmt@0.4.5": {
+    "license_files": [
+      "nical-rust_debug-9ad7b40bc-LICENSE"
+    ],
+    "sources": [
+      "https://github.com/nical/rust_debug/blob/93f414cd572b5c2781df93dbdc068ed13443d05a/LICENSE"
+    ],
+    "license_text_from": "upstream at the package source revision"
+  },
+  "pbjson-build@0.6.2": {
+    "license_files": [
+      "influxdata-pbjson-42d41dfd8-LICENSE"
+    ],
+    "sources": [
+      "https://github.com/influxdata/pbjson/blob/28b363c0b938f4688efa0414a1b032bec59f970c/LICENSE"
+    ],
+    "license_text_from": "upstream at the package source revision"
+  },
+  "spirv@0.3.0+sdk-1.3.268.0": {
+    "license_files": [
+      "brendanzab-gl-rs-d64569567-LICENSE"
+    ],
+    "sources": [
+      "https://github.com/brendanzab/gl-rs/blob/ea503e8d5fb6d73c6030e6191ce738cd3bf3433e/LICENSE"
+    ],
+    "license_text_from": "upstream at the package source revision"
+  },
+  "prost@0.12.6": {
+    "license_files": [
+      "tokio-rs-prost-16fe87b06-LICENSE"
+    ],
+    "sources": [
+      "https://github.com/tokio-rs/prost/blob/d42c85e790263f78f6c626ceb0dac5fda0edcb41/LICENSE"
+    ],
+    "license_text_from": "upstream at the package source revision"
+  },
+  "pbjson@0.6.0": {
+    "license_files": [
+      "influxdata-pbjson-42d41dfd8-LICENSE"
+    ],
+    "sources": [
+      "https://github.com/influxdata/pbjson/blob/28b363c0b938f4688efa0414a1b032bec59f970c/LICENSE"
+    ],
+    "license_text_from": "upstream at the package source revision"
+  },
+  "pbjson-types@0.6.0": {
+    "license_files": [
+      "influxdata-pbjson-42d41dfd8-LICENSE"
+    ],
+    "sources": [
+      "https://github.com/influxdata/pbjson/blob/28b363c0b938f4688efa0414a1b032bec59f970c/LICENSE"
+    ],
+    "license_text_from": "upstream at the package source revision"
+  },
+  "webrtc-sys-build@0.3.18": {
+    "license_files": [
+      "livekit-rust-sdks-261eeb9e9-LICENSE",
+      "livekit-rust-sdks-692adc992-NOTICE"
+    ],
+    "sources": [
+      "https://github.com/livekit/rust-sdks/blob/db06213ede5227c406116a27b3c08f4f6089b2d9/LICENSE",
+      "https://github.com/livekit/rust-sdks/blob/db06213ede5227c406116a27b3c08f4f6089b2d9/NOTICE"
+    ],
+    "license_text_from": "upstream at the package source revision"
+  },
+  "tract-extra@0.23.10": {
+    "license_files": [
+      "sonos-tract-09250ca89-LICENSE",
+      "tokio-rs-prost-16fe87b06-LICENSE",
+      "sonos-tract-31aa79387-LICENSE-MIT"
+    ],
+    "sources": [
+      "https://github.com/sonos/tract/blob/6c392b8028fde233e433afd250067125f7c83a22/LICENSE",
+      "https://github.com/tokio-rs/prost/blob/d42c85e790263f78f6c626ceb0dac5fda0edcb41/LICENSE",
+      "https://github.com/sonos/tract/blob/6c392b8028fde233e433afd250067125f7c83a22/LICENSE-MIT"
+    ],
+    "license_text_from": "upstream at the package source revision"
+  },
+  "tract-transformers@0.23.10": {
+    "license_files": [
+      "sonos-tract-09250ca89-LICENSE",
+      "tokio-rs-prost-16fe87b06-LICENSE",
+      "sonos-tract-31aa79387-LICENSE-MIT"
+    ],
+    "sources": [
+      "https://github.com/sonos/tract/blob/6c392b8028fde233e433afd250067125f7c83a22/LICENSE",
+      "https://github.com/tokio-rs/prost/blob/d42c85e790263f78f6c626ceb0dac5fda0edcb41/LICENSE",
+      "https://github.com/sonos/tract/blob/6c392b8028fde233e433afd250067125f7c83a22/LICENSE-MIT"
+    ],
+    "license_text_from": "upstream at the package source revision"
+  }
+}
