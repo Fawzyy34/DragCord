@@ -17,7 +17,7 @@ if ! [[ $version =~ ^$number\.$number\.$number(-$part(\.$part)*)?$ ]]; then
 fi
 # The package's version is the manifest's first; the lockfile's follows its name.
 sed -i "0,/^version = /s/^version = .*/version = \"$version\"/" Cargo.toml
-sed -i "/^name = \"yapfast\"$/{n;s/^version = .*/version = \"$version\"/}" Cargo.lock
+sed -i "/^name = \"dragcord\"$/{n;s/^version = .*/version = \"$version\"/}" Cargo.lock
 # A pkgver can't hold a prerelease's "-", and nightlies don't build from a tag.
 if [[ $version != *-* ]]; then
   sed -i -e "s/^pkgver=.*/pkgver=$version/" -e "s/^pkgrel=.*/pkgrel=1/" packaging/arch/PKGBUILD

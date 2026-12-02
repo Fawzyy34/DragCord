@@ -45,6 +45,7 @@ pub enum Pref {
     UnlockNitroEmojis(bool),
     UnlockNitroStickers(bool),
     ExpressionLanguage(usize),
+    FrenchSettings(bool),
     TwelveHour(bool),
     Seconds(bool),
     DateFormat(usize),
@@ -186,6 +187,10 @@ impl Settings {
                 prefs.unlock_nitro_stickers = on;
                 cx.keep("unlock_nitro_stickers", on);
             }
+            Pref::FrenchSettings(on) => {
+                prefs.french_settings = on;
+                cx.keep("french_settings", on);
+            }
             Pref::ExpressionLanguage(index) => {
                 prefs.expression_language = index;
                 cx.keep("expression_language", index);
@@ -295,8 +300,8 @@ impl Settings {
             Pref::SoundSet(index) => {
                 let set = SoundSet::ALL[index.min(SoundSet::ALL.len() - 1)];
                 cx.layout.voice.sound_set = set;
-                if cx.layout.voice.discord_classic {
-                    cx.layout.voice.discord_classic = false;
+                if cx.layout.voice.wants_classic() {
+                    cx.layout.voice.discord_classic = Some(false);
                     cx.layout.voice.classic_sounds.clear();
                     cx.layout.voice.apply_rings();
                     cx.keep("discord_classic", false);

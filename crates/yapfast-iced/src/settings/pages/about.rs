@@ -57,45 +57,61 @@ impl<'a> Page<'a> {
                 action(
                     theme,
                     if settings.copied {
-                        "Copied"
+                        self.tr("Copied", "Copié")
                     } else {
-                        "Copy version"
+                        self.tr("Copy version", "Copier la version")
                     },
                     Kind::Plain,
                     Some(crate::app::settings(Event::CopyVersion)),
                 ),
             ),
         );
-        let mut parts = vec![form::title(theme, "About"), card];
+        let mut parts = vec![form::title(theme, self.tr("About", "À propos")), card];
         parts.extend(self.updates_part());
         parts.push(
             switch(
-                "Check for updates",
+                self.tr("Check for updates", "Rechercher les mises à jour"),
                 prefs.check_for_updates,
                 Some(pref(Pref::CheckUpdates(!prefs.check_for_updates))),
             )
-            .description("Checks for new versions every 6 hours.")
+            .description(self.tr(
+                "Checks for new versions every 6 hours.",
+                "Recherche de nouvelles versions toutes les six heures.",
+            ))
             .fresh(self.fresh("check-updates"))
             .view(self.cx.look),
         );
         parts.push(
             switch(
-                "Include nightly builds",
+                self.tr(
+                    "Include nightly builds",
+                    "Inclure les versions de développement",
+                ),
                 prefs.update_nightlies,
                 prefs
                     .check_for_updates
                     .then(|| pref(Pref::Nightlies(!prefs.update_nightlies))),
             )
-            .description("Get the newest features before release. Expect some bugs.")
+            .description(self.tr(
+                "Get the newest features before release. Expect some bugs.",
+                "Essaie les nouveautés avant la sortie stable. Des bugs sont possibles.",
+            ))
             .fresh(self.fresh("update-nightlies"))
             .view(self.cx.look),
         );
         parts.push(
-            switch("Install updates automatically", false, None)
-                .description("Not available yet.")
-                .view(self.cx.look),
+            switch(
+                self.tr(
+                    "Install updates automatically",
+                    "Installer automatiquement les mises à jour",
+                ),
+                false,
+                None,
+            )
+            .description(self.tr("Not available yet.", "Indisponible pour le moment."))
+            .view(self.cx.look),
         );
-        parts.push(form::heading(theme, "LINKS"));
+        parts.push(form::heading(theme, self.tr("LINKS", "LIENS")));
         let ink = crate::theme::rgb(theme.text);
         let link = |label, icon, page| -> Element<'a, Message> {
             action(
@@ -108,9 +124,13 @@ impl<'a> Page<'a> {
             .into()
         };
         parts.push(form::buttons([
-            link("Releases", Icon::Logo, WEBSITE),
+            link(self.tr("Releases", "Versions"), Icon::Download, WEBSITE),
             link("GitHub", Icon::GitHub, GITHUB),
-            link("Issues", Icon::CircleInfoFilled, ISSUES),
+            link(
+                self.tr("Issues", "Problèmes"),
+                Icon::CircleInfoFilled,
+                ISSUES,
+            ),
         ]));
         form::page(parts)
     }

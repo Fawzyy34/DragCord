@@ -24,7 +24,10 @@ impl<'a> Page<'a> {
         let layout = self.cx.layout;
         let size = super::message_size(&layout.prefs);
         let preview = column![
-            text("Preview").size(14).font(MEDIUM).color(theme.muted),
+            text(self.tr("Preview", "Aperçu"))
+                .size(14)
+                .font(MEDIUM)
+                .color(theme.muted),
             self.sample(vec![
                 text("what happened to all the beans")
                     .size(size)
@@ -50,7 +53,7 @@ impl<'a> Page<'a> {
             .map(|&size| (u32::from(size - least), format!("{size}px")))
             .collect();
         let text_size = slider(
-            "Text size in chat",
+            self.tr("Text size in chat", "Taille du texte dans le chat"),
             u32::from(px - least),
             u32::from(most - least),
             move |value| pref(Pref::TextPx(least.saturating_add(value as u8))),
@@ -71,10 +74,23 @@ impl<'a> Page<'a> {
             .position(|kind| *kind == layout.animate())
             .unwrap_or(0);
         let mut plays = vec![
-            form::heading(theme, "PLAY GIFS, EMOJI AND STICKERS"),
+            form::heading(
+                theme,
+                self.tr(
+                    "PLAY GIFS, EMOJI AND STICKERS",
+                    "LIRE LES GIF, ÉMOJIS ET STICKERS",
+                ),
+            ),
             choices(
                 theme,
-                &["While Yapfast is focused", "Always", "Never"],
+                &[
+                    self.tr(
+                        "While DragCord is focused",
+                        "Quand DragCord est au premier plan",
+                    ),
+                    self.tr("Always", "Toujours"),
+                    self.tr("Never", "Jamais"),
+                ],
                 animate,
                 |index| pref(Pref::Animate(index)),
             ),
@@ -86,16 +102,16 @@ impl<'a> Page<'a> {
             ));
         }
         form::page([
-            form::title(theme, "Accessibility"),
+            form::title(theme, self.tr("Accessibility", "Accessibilité")),
             preview.into(),
             form::group([
-                form::heading(theme, "TEXT READABILITY"),
+                form::heading(theme, self.tr("TEXT READABILITY", "LISIBILITÉ DU TEXTE")),
                 text_size,
                 form::note(theme, "Adjust the size of the chat font."),
             ]),
             form::rule(theme),
             form::group([
-                form::heading(theme, "SCROLL SPEED"),
+                form::heading(theme, self.tr("SCROLL SPEED", "VITESSE DE DÉFILEMENT")),
                 choices(
                     theme,
                     &["50%", "100%", "150%", "200%", "300%"],
@@ -105,9 +121,9 @@ impl<'a> Page<'a> {
             ]),
             form::rule(theme),
             form::group([
-                form::heading(theme, "REDUCED MOTION"),
+                form::heading(theme, self.tr("REDUCED MOTION", "MOUVEMENT RÉDUIT")),
                 switch(
-                    "Enable Reduced Motion",
+                    self.tr("Enable Reduced Motion", "Activer le mouvement réduit"),
                     reduced,
                     Some(pref(Pref::ReducedMotion(!reduced))),
                 )
@@ -116,7 +132,7 @@ impl<'a> Page<'a> {
                 )
                 .view(self.cx.look),
                 switch(
-                    "Sync with computer setting",
+                    self.tr("Sync with computer setting", "Synchroniser avec les paramètres de l’ordinateur"),
                     sync,
                     Some(pref(Pref::SyncReducedMotion(!sync))),
                 )

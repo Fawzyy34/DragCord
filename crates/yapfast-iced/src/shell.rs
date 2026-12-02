@@ -107,6 +107,7 @@ pub struct Shell {
 /// Something the desktop or the window's frame did.
 #[derive(Clone, Debug)]
 pub enum Event {
+    ClassicLoaded(Result<crate::custom_sounds::CustomSounds, String>),
     Heard(Heard),
     /// The window was made, and opened.
     Opened(window::Id),
@@ -161,6 +162,31 @@ pub fn read_system_motion() -> Task<Message> {
     )
 }
 
+pub(crate) fn load_classic(
+    client: &crate::client::Client,
+    voice: &mut crate::layout::Voice,
+) -> Task<Message> {
+    use crate::custom_sounds;
+    voice.classic_loading = true;
+    voice.classic_error = None;
+    let root = client.root().to_path_buf();
+    let runtime = client.shared_runtime();
+    Task::perform(
+        async move {
+            runtime
+                .spawn(async move {
+                    if let Some(sounds) = custom_sounds::load_classic(&root) {
+                        return Ok(sounds);
+                    }
+                    custom_sounds::import_classic(root).await
+                })
+                .await
+                .map_err(|error| error.to_string())?
+        },
+        |result| Message::Shell(Event::ClassicLoaded(result)),
+    )
+}
+
 impl App {
     /// Starts the tray, notifications and listening for later starts, then
     /// opens the window, unless this start goes to the tray.
@@ -199,6 +225,15 @@ impl App {
         // Windows knows at once whether the icon went in. On Linux the bus
         // says a moment later, and without a tray, `Available` opens the
         // window.
+        let voice = &mut self.layout.voice;
+        let sounds = if !self.client.state().preview
+            && voice.wants_classic()
+            && voice.classic_sounds.is_empty()
+        {
+            load_classic(&self.client, voice)
+        } else {
+            Task::none()
+        };
         let in_tray = start.background
             && self
                 .shell
@@ -209,13 +244,33 @@ impl App {
             tracing::info!("started in the tray");
             // Nobody is looking, which the core takes for granted otherwise.
             self.client.dispatch(Action::WindowFocused(false));
-            return Task::batch([heard, after(RELEASE_AFTER, Message::Shell(Event::Release))]);
+            return Task::batch([
+                heard,
+                sounds,
+                after(RELEASE_AFTER, Message::Shell(Event::Release)),
+            ]);
         }
-        Task::batch([heard, self.open_window()])
+        Task::batch([heard, sounds, self.open_window()])
     }
 
     pub fn shell_event(&mut self, event: Event) -> Task<Message> {
         match event {
+            Event::ClassicLoaded(result) => {
+                let voice = &mut self.layout.voice;
+                voice.classic_loading = false;
+                match result {
+                    Ok(sounds) if voice.wants_classic() => {
+                        voice.classic_sounds = sounds;
+                        voice.apply_rings();
+                    }
+                    Ok(_) => {}
+                    Err(error) => {
+                        tracing::warn!(%error, "could not download Discord Classic");
+                        voice.classic_error = Some(error);
+                    }
+                }
+                Task::none()
+            }
             Event::Heard(heard) => self.heard(heard),
             Event::Opened(id) => self.opened(id),
             Event::CloseRequested(id) if self.shell.window == Some(id) => self.close_requested(),

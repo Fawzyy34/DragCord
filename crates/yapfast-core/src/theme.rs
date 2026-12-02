@@ -1160,45 +1160,14 @@ pub struct BuiltIn {
 
 pub const YAP_BUILT_IN: BuiltIn = BuiltIn {
     id: "yap",
-    name: "Yap",
-    family: "Yapfast",
+    name: "DragCord",
+    family: "DragCord",
     theme: YAP,
 };
 
-/// The built-in themes, ordered by family and then by display name, with Yap first.
+/// The built-in themes, grouped by family, with the Discord palettes first.
 /// See docs/themes.md for palette credits.
 pub const BUILT_IN: [BuiltIn; 26] = [
-    YAP_BUILT_IN,
-    BuiltIn {
-        id: "bonfire",
-        name: "Bonfire",
-        family: "Yapfast",
-        theme: BONFIRE,
-    },
-    BuiltIn {
-        id: "graphite",
-        name: "Graphite",
-        family: "Yapfast",
-        theme: GRAPHITE,
-    },
-    BuiltIn {
-        id: "lavender",
-        name: "Lavender",
-        family: "Yapfast",
-        theme: LAVENDER,
-    },
-    BuiltIn {
-        id: "sakura",
-        name: "Sakura",
-        family: "Yapfast",
-        theme: SAKURA,
-    },
-    BuiltIn {
-        id: "void",
-        name: "Void",
-        family: "Yapfast",
-        theme: VOID,
-    },
     BuiltIn {
         id: "discord-onyx",
         name: "Discord Onyx",
@@ -1228,6 +1197,37 @@ pub const BUILT_IN: [BuiltIn; 26] = [
         name: "Discord Light",
         family: "Discord",
         theme: DISCORD_LIGHT,
+    },
+    YAP_BUILT_IN,
+    BuiltIn {
+        id: "bonfire",
+        name: "Bonfire",
+        family: "DragCord",
+        theme: BONFIRE,
+    },
+    BuiltIn {
+        id: "graphite",
+        name: "Graphite",
+        family: "DragCord",
+        theme: GRAPHITE,
+    },
+    BuiltIn {
+        id: "lavender",
+        name: "Lavender",
+        family: "DragCord",
+        theme: LAVENDER,
+    },
+    BuiltIn {
+        id: "sakura",
+        name: "Sakura",
+        family: "DragCord",
+        theme: SAKURA,
+    },
+    BuiltIn {
+        id: "void",
+        name: "Void",
+        family: "DragCord",
+        theme: VOID,
     },
     BuiltIn {
         id: "catppuccin-frappe",
@@ -1613,9 +1613,9 @@ impl std::fmt::Display for ImportError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.write_str(match self {
             Self::TooLarge => "That is too large to be a theme.",
-            Self::NotATheme => "That is not a Yapfast theme.",
+            Self::NotATheme => "That is not a DragCord theme.",
             Self::Newer => "That theme was made by a newer Yapfast. Update to use it.",
-            Self::Empty => "That theme names no colours Yapfast knows.",
+            Self::Empty => "That theme names no colours DragCord knows.",
         })
     }
 }

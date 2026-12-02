@@ -7083,6 +7083,30 @@ async function api(req: Request, path: string, origin: string): Promise<Response
     return json({ items, has_more: false });
   }
 
+  if (method === "POST" && path === "/users/@me/messages/search/tabs") {
+    const body = await req.json();
+    const tab = body.tabs?.messages;
+    if (!tab || typeof tab !== "object") return json({ message: "Missing messages tab" }, 400);
+    if (!indexed.has(path)) {
+      indexed.add(path);
+      return stillIndexing();
+    }
+    const query = new URL(url);
+    for (const [key, items] of Object.entries(tab)) {
+      for (const item of Array.isArray(items) ? items : [items]) query.searchParams.append(key, String(item));
+    }
+    const matches = [...privates].filter(([, channel]) => !channel.request)
+      .flatMap(([id]) => messages.get(id) ?? [])
+      .filter(searchFilter(query))
+      .sort((a, b) => Number(BigInt(b.id) - BigInt(a.id)));
+    const page = await searchPage(query, matches, (message) => wireMessage(message, origin)).json();
+    return json({
+      analytics_id: "fake",
+      doing_deep_historical_index: false,
+      tabs: { messages: { messages: page.messages, total_results: page.total_results, channels: [], cursor: {}, time_spent_ms: 1 } },
+    });
+  }
+
   if (method === "GET" && (m = path.match(/^\/channels\/(\d+)\/messages\/search$/))) {
     const list = messages.get(m[1]!);
     if (!list || !privates.has(m[1]!)) return notFound("Unknown Channel", 10003);

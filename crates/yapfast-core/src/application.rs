@@ -1675,7 +1675,7 @@ impl AppState {
         let search = self.search.as_ref()?;
         let here = match discord::parse_room(&room.id) {
             Some((guild, _)) if !room.direct => discord::parse_server(&search.place) == Some(guild),
-            _ => search.place == room.id,
+            _ => search.place == room.id || (room.direct && search.place == discord::ALL_DMS),
         };
         here.then_some(search)
     }
@@ -2300,6 +2300,7 @@ pub enum Action {
     /// Search the selected DM's messages, or a server channel's server;
     /// an empty query ends the search.
     Search(String),
+    SearchAllDms(String),
     /// Show this page of the search's results, from 0.
     SearchPage(u32),
     /// Search again in this order, from the first page.
@@ -4210,7 +4211,8 @@ impl Application {
                 }
                 vec![]
             }
-            Action::Search(query) => self.search(query),
+            Action::Search(query) => self.search(query, false),
+            Action::SearchAllDms(query) => self.search(query, true),
             Action::SearchPage(page) => self.search_page(page),
             Action::SearchSort(sort) => self.search_sort(sort),
             Action::ShowHiddenResults(shown) => {

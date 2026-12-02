@@ -174,7 +174,7 @@ def main():
         (folder / "dragcord.portable").touch()
         subprocess.run([
             str(args.iscc.resolve()), "/Qp", f"/O{work}", f"/DAppVersion={version}",
-            f"/DVersionNumber={version}.0", f"/DSourceDir={folder}",
+            f"/DVersionNumber={version.split('-', 1)[0]}.0", f"/DSourceDir={folder}",
             str(ROOT / "packaging/windows/dragcord.iss"),
         ], cwd=ROOT, check=True)
         built_setup = work / setup.name

@@ -1604,7 +1604,14 @@ impl<'a> View<'a> {
         let home = &self.s.home;
         let (width, height) = self.tile_size();
         let pointed = self.cx.pointed.rail.as_deref() == Some("");
-        let face = self.glyph_tile(Icon::Logo, home.selected || pointed);
+        let face: Element<'a, Message> = self
+            .cx
+            .look
+            .drawn(Icon::DragCord, width.min(height).round() as u32)
+            .boxed(Length::Fill)
+            .width(width)
+            .height(height)
+            .into();
         let face = crate::theme_effects::rail_icon(face, self.cx, true, 0);
         let marks = Marks {
             selected: home.selected,

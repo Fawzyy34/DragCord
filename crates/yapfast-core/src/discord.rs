@@ -183,6 +183,9 @@ pub fn sender_user(sender: &str) -> Option<&str> {
     sender.strip_prefix(PREFIX)
 }
 
+/// Search scope for all private Discord conversations on this account.
+pub const ALL_DMS: &str = "discord:all-dms";
+
 /// The Discord server and channel of a channel's room id.
 pub fn parse_room(id: &str) -> Option<(&str, &str)> {
     id.strip_prefix(PREFIX)?.split_once(':')

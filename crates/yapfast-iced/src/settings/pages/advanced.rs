@@ -30,7 +30,7 @@ impl<'a> Page<'a> {
             let minimized = start == Autostart::Tray;
             parts.push(
                 switch(
-                    "Automatically open Yapfast when your computer starts up",
+                    "Automatically open DragCord when your computer starts up",
                     open,
                     Some(pref(Pref::OpenOnStartup(!open))),
                 )
@@ -38,17 +38,17 @@ impl<'a> Page<'a> {
             );
             parts.push(
                 switch(
-                    "Start Yapfast minimized",
+                    "Start DragCord minimized",
                     minimized,
                     open.then(|| pref(Pref::StartMinimized(!minimized))),
                 )
-                .description("Start Yapfast in the background, out of your way.")
+                .description("Start DragCord in the background, out of your way.")
                 .view(self.cx.look),
             );
         }
         if let Some(links) = platform.discord_links {
             parts.push(self.flip(
-                "Open Discord links in Yapfast",
+                "Open Discord links in DragCord",
                 "discord:// links from other apps and shortcuts open here instead of Discord. Turning it off gives them back to the app that had them.",
                 links,
                 Pref::DiscordLinks,
@@ -59,22 +59,22 @@ impl<'a> Page<'a> {
             self.flip(
                 "Close to tray",
                 if tray {
-                    "Closing the window keeps Yapfast running in the system tray, with any call. Quit from the tray icon's menu."
+                    "Closing the window keeps DragCord running in the system tray, with any call. Quit from the tray icon's menu."
                 } else {
-                    "No system tray is running, so closing the window quits Yapfast."
+                    "No system tray is running, so closing the window quits DragCord."
                 },
                 prefs.close_to_tray.unwrap_or(true),
                 Pref::CloseToTray,
             ),
             self.flip(
                 "Allow multiple windows",
-                "Starting Yapfast while it runs opens another Yapfast, with its own window and tray icon. Off, it brings the open window forward.",
+                "Starting DragCord while it runs opens another DragCord, with its own window and tray icon. Off, it brings the open window forward.",
                 prefs.multiple_windows,
                 Pref::MultipleWindows,
             ),
             self.flip(
                 "Render with the GPU",
-                "Hardware acceleration. Off, Yapfast draws on the processor, which uses about half the memory.",
+                "Hardware acceleration. Off, DragCord draws on the processor, which uses about half the memory.",
                 prefs.gpu_rendering,
                 Pref::GpuRendering,
             ),
@@ -83,7 +83,7 @@ impl<'a> Page<'a> {
         parts.extend([
             self.flip(
                 "Encode streams with the GPU",
-                "Screen sharing uses the graphics card's video encoder, which takes almost no processor time and looks better at low bitrates. Off, or without one, Yapfast encodes on the processor.",
+                "Screen sharing uses the graphics card's video encoder, which takes almost no processor time and looks better at low bitrates. Off, or without one, DragCord encodes on the processor.",
                 self.cx.layout.voice.gpu_encoding.unwrap_or(true),
                 Pref::GpuEncoding,
             ),
@@ -121,7 +121,7 @@ impl<'a> Page<'a> {
             form::heading(theme, "NETWORK"),
             form::note(
                 theme,
-                "For places where Discord or its calls are blocked. These change how Yapfast talks to Discord in ways Discord's own app doesn't, so leave them off unless you need them.",
+                "For places where Discord or its calls are blocked. These change how DragCord talks to Discord in ways Discord's own app doesn't, so leave them off unless you need them.",
             ),
             switch(
                 "Send packets before joining a call",
@@ -203,14 +203,14 @@ impl<'a> Page<'a> {
                     let ink = crate::theme::rgb(theme.text);
                     let restart = action(
                         theme,
-                        "Restart Yapfast",
+                        "Restart DragCord",
                         Kind::Plain,
                         Some(crate::app::settings(Event::Restart)),
                     )
                     .icon(self.cx.look.icon(Icon::Refresh, 18, ink));
                     parts.push(form::beside(
                         text(
-                            "The proxy changes when Yapfast restarts. Restarting leaves any call.",
+                            "The proxy changes when DragCord restarts. Restarting leaves any call.",
                         )
                         .size(14)
                         .color(theme.text),
@@ -232,14 +232,14 @@ impl<'a> Page<'a> {
         }
         let theme = self.cx.look.theme;
         let words = if gpu {
-            "Yapfast switches to the GPU when it restarts. Restarting leaves any call."
+            "DragCord switches to the GPU when it restarts. Restarting leaves any call."
         } else {
-            "Yapfast switches to the processor when it restarts. Restarting leaves any call."
+            "DragCord switches to the processor when it restarts. Restarting leaves any call."
         };
         let ink = crate::theme::rgb(theme.text);
         let restart = action(
             theme,
-            "Restart Yapfast",
+            "Restart DragCord",
             Kind::Plain,
             Some(crate::app::settings(Event::Restart)),
         )

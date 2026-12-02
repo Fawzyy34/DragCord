@@ -554,6 +554,35 @@ impl<'a> Page<'a> {
         )
     }
 
+    fn tr(self, english: &'static str, french: &'static str) -> &'static str {
+        if self.cx.layout.prefs.french_settings {
+            french
+        } else {
+            english
+        }
+    }
+
+    fn section_title(self, section: Section) -> &'static str {
+        self.tr(
+            section.title(),
+            match section {
+                Section::Account => "Mon compte",
+                Section::Voice => "Voix et vidéo",
+                Section::Messages => "Messages",
+                Section::Accessibility => "Accessibilité",
+                Section::Notifications => "Notifications",
+                Section::Discord => "Discord",
+                Section::Sounds => "Sons",
+                Section::Advanced => "Avancé",
+                Section::Appearance => "Apparence",
+                Section::Themes => "Thèmes",
+                Section::Games => "Activité de jeu",
+                Section::Keybinds => "Raccourcis clavier",
+                Section::About => "À propos",
+            },
+        )
+    }
+
     fn linked(self) -> bool {
         discord_linked(self.cx.state)
     }
@@ -580,7 +609,7 @@ impl<'a> Page<'a> {
         let line = bar(theme.line, Length::Fill, 1);
         let header = column![
             row![
-                text(section.title())
+                text(self.section_title(section))
                     .size(15)
                     .font(BOLD)
                     .color(theme.text)
@@ -732,7 +761,7 @@ impl<'a> Page<'a> {
                 button(
                     container(
                         row![
-                            text("Edit Profile").size(13),
+                            text(self.tr("Edit Profile", "Modifier le profil")).size(13),
                             self.cx.look.glyph(Icon::Pencil, 12, theme.muted)
                         ]
                         .spacing(4)
@@ -764,7 +793,7 @@ impl<'a> Page<'a> {
             controls::field(
                 theme,
                 SEARCH,
-                "Search settings",
+                self.tr("Search settings", "Rechercher dans les paramètres"),
                 &settings.query,
                 false,
                 true,
@@ -779,14 +808,21 @@ impl<'a> Page<'a> {
         for (index, (group, sections)) in GROUPS.iter().enumerate() {
             if query.is_empty() {
                 entries = entries.push(
-                    container(text(*group).size(12).color(theme.muted))
-                        .padding(iced::Padding {
-                            top: if index == 0 { 0.0 } else { 16.0 },
-                            left: 8.0,
-                            ..iced::Padding::ZERO
-                        })
-                        .height(if index == 0 { 24.0 } else { 40.0 })
-                        .align_y(Alignment::Center),
+                    container(
+                        text(self.tr(
+                            group,
+                            ["Compte", "Expérience", "Paramètres de l’application"][index],
+                        ))
+                        .size(12)
+                        .color(theme.muted),
+                    )
+                    .padding(iced::Padding {
+                        top: if index == 0 { 0.0 } else { 16.0 },
+                        left: 8.0,
+                        ..iced::Padding::ZERO
+                    })
+                    .height(if index == 0 { 24.0 } else { 40.0 })
+                    .align_y(Alignment::Center),
                 );
             }
             for &section in *sections {
@@ -795,7 +831,10 @@ impl<'a> Page<'a> {
                 if discord_only && self.cx.state.preview {
                     continue;
                 }
-                if !query.is_empty() && !section.title().to_lowercase().contains(&query) {
+                if !query.is_empty()
+                    && !self.section_title(section).to_lowercase().contains(&query)
+                    && !section.title().to_lowercase().contains(&query)
+                {
                     continue;
                 }
                 entries = entries.push(self.nav_row(section, settings.section() == section));
@@ -897,7 +936,7 @@ impl<'a> Page<'a> {
         } else {
             crate::piece::TextLight::default()
         };
-        let words = crate::themes::list_case(rows.case, section.title()).into_owned();
+        let words = crate::themes::list_case(rows.case, self.section_title(section)).into_owned();
         let underlined = selected && rows.selected.underline.is_some();
         let hug = rows.fit_text || underlined;
         let name = crate::elide::elide(words)
@@ -966,7 +1005,7 @@ impl<'a> Page<'a> {
         crate::sheet::nav_row(
             self.cx.look,
             section.icon(),
-            section.title(),
+            self.section_title(section),
             crate::sheet::NavState {
                 selected,
                 danger: false,

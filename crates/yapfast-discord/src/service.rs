@@ -1670,11 +1670,6 @@ impl Discord {
         indexing: &(dyn Fn() + Send + Sync),
     ) -> Result<Searched> {
         let in_server = server(guild);
-        let channel = match (in_server, channel) {
-            (Some(_), _) => "",
-            (None, Some(channel)) => channel,
-            (None, None) => bail!("Yapfast can't tell which DM to search."),
-        };
         let params = self.search_query(guild, text).await.params();
         if params.is_empty() {
             bail!("Type something to search for.");
@@ -1686,10 +1681,21 @@ impl Discord {
             .unwrap_or_default();
         let mut attempts = 0;
         loop {
-            let answer = self
-                .api
-                .search(in_server, channel, &params, sort, offset, attempts)
-                .await?;
+            let answer = match (in_server, channel) {
+                (None, None) => self.api.search_private(&params, sort, offset).await?,
+                (server, channel) => {
+                    self.api
+                        .search(
+                            server,
+                            channel.unwrap_or_default(),
+                            &params,
+                            sort,
+                            offset,
+                            attempts,
+                        )
+                        .await?
+                }
+            };
             let mut answer = match answer {
                 crate::api::Searched::Page(answer) => answer,
                 crate::api::Searched::Indexing(seconds) => {

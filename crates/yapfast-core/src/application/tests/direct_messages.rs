@@ -792,6 +792,29 @@ fn a_dms_pins_load_when_shown_and_close_with_the_conversation() {
 
 #[test]
 #[cfg(feature = "discord")]
+fn private_search_uses_account_scope_and_ignores_local_responses() {
+    let mut app = discord_dms(vec![]);
+    let dm = "discord:@me:30";
+    app.dispatch(Action::SelectRoom(dm.into()));
+    assert!(matches!(
+        app.dispatch(Action::SearchAllDms("trip".into())).as_slice(),
+        [Effect::Backend(Command::Discord(DiscordCommand::Search { place, query, .. }))]
+            if place == discord::ALL_DMS && query == "trip"
+    ));
+    app.apply(Event::Found {
+        place: dm.into(),
+        query: "trip".into(),
+        sort: chat::SearchSort::Newest,
+        offset: 0,
+        result: Err("a previous local request".into()),
+    });
+    let search = app.state.search_shown().unwrap();
+    assert!(search.loading);
+    assert!(search.error.is_none());
+}
+
+#[test]
+#[cfg(feature = "discord")]
 fn a_dm_search_loads_its_results_a_page_at_a_time() {
     let mut app = discord_dms(vec![]);
     let dm = "discord:@me:30".to_owned();

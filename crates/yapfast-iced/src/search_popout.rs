@@ -499,8 +499,8 @@ pub fn first_lit(shown: Option<&Shown>) -> Option<usize> {
 
 /// The place's searches, newest first.
 pub fn history<'a>(app: &'a App, state: &AppState) -> &'a [String] {
-    state
-        .search_place()
+    app.searching
+        .place(state)
         .and_then(|place| app.layout.search_history.get(&place))
         .map_or(&[], Vec::as_slice)
 }
@@ -642,7 +642,7 @@ pub fn event(app: &mut App, event: PopoutEvent) -> Task<Message> {
             return Task::none();
         }
         PopoutEvent::ClearHistory => {
-            if let Some(place) = state.search_place() {
+            if let Some(place) = app.searching.place(state) {
                 app.layout.search_history.remove(&place);
                 crate::layout::store(
                     app.client.root(),
@@ -707,9 +707,8 @@ pub fn view<'a>(ctx: Ctx<'a>) -> Option<Element<'a, Message>> {
     if !open(searching) || spot.width == 0.0 {
         return None;
     }
-    let history = ctx
-        .state
-        .search_place()
+    let history = searching
+        .place(ctx.state)
         .and_then(|place| ctx.layout.search_history.get(&place))
         .map_or(&[][..], Vec::as_slice);
     let body = match shown(searching, ctx.state, history)? {

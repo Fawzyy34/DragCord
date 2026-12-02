@@ -60,6 +60,7 @@ pub fn to_top() -> Task<Message> {
 #[derive(Default)]
 pub struct Searching {
     pub text: String,
+    all_dms: bool,
     /// The box's own copy of the text, which its field edits, and where
     /// its caret is.
     draft: Draft,
@@ -106,6 +107,7 @@ pub enum Event {
     Field(field::Event),
     Text(String),
     Search,
+    ToggleDmScope,
     Clear,
     /// Results' page, from 0.
     Page(u32),
@@ -135,6 +137,27 @@ pub enum Event {
 }
 
 impl Searching {
+    fn all_dms(&self, state: &AppState) -> bool {
+        self.all_dms && state.dm_that(|can| can.search).is_some()
+    }
+
+    pub(crate) fn place(&self, state: &AppState) -> Option<String> {
+        if self.all_dms(state) {
+            Some(discord::ALL_DMS.into())
+        } else {
+            state.search_place()
+        }
+    }
+
+    fn submit(&self, query: String, cx: &mut Cx<'_>) {
+        let action = if self.all_dms(cx.state()) {
+            Action::SearchAllDms(query)
+        } else {
+            Action::Search(query)
+        };
+        cx.dispatch(action);
+    }
+
     pub fn update(&mut self, event: Event, cx: &mut Cx<'_>) -> Task<Message> {
         match event {
             // No longer than Discord's box takes.
@@ -175,7 +198,14 @@ impl Searching {
             Event::Search => {
                 let query = self.text.trim().to_owned();
                 self.hidden = true;
-                cx.dispatch(Action::Search(query));
+                self.submit(query, cx);
+            }
+            Event::ToggleDmScope => {
+                self.all_dms = !self.all_dms;
+                if !self.text.trim().is_empty() {
+                    return self.update(Event::Search, cx);
+                }
+                return operation::focus(iced::widget::Id::new(FIELD));
             }
             Event::Clear => {
                 self.text.clear();
@@ -198,7 +228,7 @@ impl Searching {
                 self.text.push_str(filter);
                 self.text.push(' ');
                 let query = self.text.trim().to_owned();
-                cx.dispatch(Action::Search(query));
+                self.submit(query, cx);
             }
             Event::Open(room) => cx.dispatch(Action::Open(room)),
             Event::Jump(room, item) => cx.dispatch(Action::JumpInRoom { room, item }),
@@ -258,6 +288,13 @@ pub fn header_search<'a>(
     cx: Ctx<'a>,
 ) -> Element<'a, Message> {
     let theme = cx.look.theme;
+    let dm = cx.state.dm_that(|can| can.search).is_some();
+    let all_dms = searching.all_dms(cx.state);
+    let placeholder = if all_dms {
+        "Search all DMs"
+    } else {
+        placeholder
+    };
     // The text set from outside the box: Ctrl+F, Clear, a filter added.
     if searching.draft.text() != searching.text {
         searching
@@ -316,7 +353,24 @@ pub fn header_search<'a>(
         .align_y(Alignment::Center)
         .clip(true)
         .style(move |_| crate::style::outlined(ground, line, 8.0));
-    Wrap::new(field, Placed(&searching.spot)).into()
+    let field = Wrap::new(field, Placed(&searching.spot));
+    if dm {
+        row![
+            controls::action(
+                theme,
+                if all_dms { "All DMs" } else { "This DM" },
+                if all_dms { Kind::Primary } else { Kind::Plain },
+                Some(Message::Search(Event::ToggleDmScope)),
+            )
+            .small(),
+            field,
+        ]
+        .spacing(6)
+        .align_y(Alignment::Center)
+        .into()
+    } else {
+        field.into()
+    }
 }
 
 /// Notes where the box is drawn, for the popout under it.
@@ -600,7 +654,8 @@ pub fn search_sync(app: &mut App) {
         return;
     }
     let words = Words::of(&search.words);
-    let server = discord::parse_server(&search.place).is_some();
+    let grouped =
+        search.place == discord::ALL_DMS || discord::parse_server(&search.place).is_some();
     let results: Vec<Result> = hits
         .iter()
         .enumerate()
@@ -613,7 +668,7 @@ pub fn search_sync(app: &mut App) {
             // A listed channel, or a thread Discord named with the results.
             let listed = state.rooms.iter().find(|room| room.id == hit.room);
             let heading = match (listed, &hit.thread) {
-                _ if !server || !starts => None,
+                _ if !grouped || !starts => None,
                 (Some(room), _) => Some(Heading {
                     icon: crate::sidebar::room_icon(room),
                     marks: words.marks(&room.name),

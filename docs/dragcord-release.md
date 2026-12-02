@@ -1,3 +1,13 @@
+# DragCord 1.0.1
+
+- The Windows executable, installer, tray and direct-message hub use the DragCord folded emblem.
+- Appearance shows the Discord palettes first, including Onyx. Icon previews use the palette's colours and omit the redundant Auto entry.
+- Discord Classic is the default sound set. DragCord downloads and caches it from Discord in the background. An explicit sound choice is kept.
+- Voice & Video offers a balanced preset with DeepFilterNet Medium, leveled mono and 128 kbps Opus. It keeps the selected devices, input mode and stream settings.
+- The private-message header searches the current conversation or every DM and group DM on the account.
+- Appearance lets you switch the settings navigation and key controls between English and French.
+- About links to the DragCord repository, issues and releases.
+
 # DragCord 1.0.0
 
 This version incorporates Yapfast 0.5.0 stable (`f899b4698a8dfddccde84b150590f49b088ce3f7`).

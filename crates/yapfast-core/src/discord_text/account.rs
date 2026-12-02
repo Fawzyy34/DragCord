@@ -995,7 +995,10 @@ pub(super) fn command(
         // A DM is searched on its own, and a server as a whole.
         let scope = discord::parse_room(&place)
             .map(|(guild, channel)| (guild.to_owned(), Some(channel.to_owned())))
-            .or_else(|| discord::parse_server(&place).map(|guild| (guild.to_owned(), None)));
+            .or_else(|| discord::parse_server(&place).map(|guild| (guild.to_owned(), None)))
+            .or_else(|| {
+                (place == discord::ALL_DMS).then(|| (yapfast_discord::ready::PRIVATE.into(), None))
+            });
         let found = {
             let query = query.clone();
             move |result| Event::Found {

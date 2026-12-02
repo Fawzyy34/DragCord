@@ -55,15 +55,12 @@ pub(in crate::settings) struct Editor {
     picking: Option<(widget::Id, iced::task::Handle)>,
     error: Option<(SoundSlot, String)>,
     ring_preview: Option<Ringer>,
-    importing_classic: bool,
-    classic_error: Option<String>,
 }
 
 #[derive(Clone, Debug)]
 pub enum Event {
     Enable(bool),
     Classic,
-    ClassicImported(Result<custom_sounds::CustomSounds, String>),
     Menu(Option<SoundSlot>),
     Select(SoundSlot, Choice),
     Preview(SoundSlot),
@@ -84,40 +81,14 @@ impl Settings {
     ) -> Task<Message> {
         let files = &mut self.sound_editor;
         match event {
-            Event::Classic if files.importing_classic => return Task::none(),
             Event::Classic => {
-                files.importing_classic = true;
-                files.classic_error = None;
-                let root = cx.client.root().to_path_buf();
-                let runtime = cx.client.shared_runtime();
-                cx.touch();
-                return Task::perform(
-                    async move {
-                        runtime
-                            .spawn(async move {
-                                if let Some(sounds) = custom_sounds::load_classic(&root) {
-                                    return Ok(sounds);
-                                }
-                                custom_sounds::import_classic(root).await
-                            })
-                            .await
-                            .map_err(|error| error.to_string())?
-                    },
-                    |result| message(Event::ClassicImported(result)),
-                );
-            }
-            Event::ClassicImported(result) => {
-                files.importing_classic = false;
-                match result {
-                    Ok(sounds) => {
-                        cx.layout.voice.classic_sounds = sounds;
-                        cx.layout.voice.discord_classic = true;
-                        cx.layout.voice.apply_rings();
-                        cx.keep("discord_classic", true);
-                        try_sound(cx, Sound::Join);
-                    }
-                    Err(error) => files.classic_error = Some(error),
+                if cx.layout.voice.classic_loading {
+                    return Task::none();
                 }
+                cx.layout.voice.discord_classic = Some(true);
+                cx.keep("discord_classic", true);
+                cx.touch();
+                return crate::shell::load_classic(cx.client, &mut cx.layout.voice);
             }
             Event::Enable(on) => {
                 // The files are held only while they can play.
@@ -254,24 +225,27 @@ impl<'a> Page<'a> {
             .position(|set| *set == voice.sound_set)
             .unwrap_or(0);
         let volume = u32::from(voice.sound_volume.unwrap_or(100));
-        let classic = voice.discord_classic && !voice.classic_sounds.is_empty();
+        let classic = voice.uses_classic();
         let custom = voice.uses_custom_sounds() && !classic;
-        let editor = &self.s.sound_editor;
         let mut parts = vec![
-            form::title(theme, "Sounds"),
+            form::title(theme, self.tr("Sounds", "Sons")),
             form::note(
                 theme,
                 "Call tones and sounds for messages, voice and streams play on the speakers chosen for calls.",
             ),
             form::group([
-                form::heading(theme, "SOUND SET"),
+                form::heading(theme, self.tr("SOUND SET", "ENSEMBLE DE SONS")),
                 crate::controls::choices_within(
                     theme,
                     &SOUND_SETS,
-                    if classic { SoundSet::ALL.len() } else { set },
+                    if voice.wants_classic() {
+                        SoundSet::ALL.len()
+                    } else {
+                        set
+                    },
                     520.0,
                     |index| {
-                        if editor.importing_classic || index == SoundSet::ALL.len() {
+                        if index == SoundSet::ALL.len() {
                             message(Event::Classic)
                         } else {
                             pref(Pref::SoundSet(index))
@@ -279,19 +253,22 @@ impl<'a> Page<'a> {
                     },
                 ),
             ]),
-            slider("Event volume", volume, 200, |value| {
-                pref(Pref::SoundVolume(value, false))
-            })
+            slider(
+                self.tr("Event volume", "Volume des sons"),
+                volume,
+                200,
+                |value| pref(Pref::SoundVolume(value, false)),
+            )
             .on_release(pref(Pref::SoundVolume(volume, true)))
             .view(theme),
             self.flip(
-                "Adjust each sound",
+                self.tr("Adjust each sound", "Régler chaque son"),
                 "Set how loud each one is, as a share of the volume above. 0% turns a sound off.",
                 voice.adjust_each_sound,
                 Pref::AdjustEach,
             ),
             form::switch(
-                "Custom sound set",
+                self.tr("Custom sound set", "Sons personnalisés"),
                 custom,
                 Some(message(Event::Enable(!custom))),
             )
@@ -300,9 +277,9 @@ impl<'a> Page<'a> {
             )
             .view(self.cx.look),
         ];
-        let status = if editor.importing_classic {
+        let status = if voice.classic_loading {
             "Downloading the original sounds from Discord…"
-        } else if let Some(error) = &editor.classic_error {
+        } else if let Some(error) = &voice.classic_error {
             error
         } else if classic {
             "Discord Classic plays the same sound for messages and mentions."
@@ -325,8 +302,11 @@ impl<'a> Page<'a> {
         }
         if custom || classic {
             for (slot, name) in [
-                (SoundSlot::Ring, "Incoming call"),
-                (SoundSlot::Ringback, "Outgoing call"),
+                (SoundSlot::Ring, self.tr("Incoming call", "Appel entrant")),
+                (
+                    SoundSlot::Ringback,
+                    self.tr("Outgoing call", "Appel sortant"),
+                ),
             ] {
                 each =
                     each.push(self.sound_row(slot, text(name).size(14).color(theme.text).into()));
@@ -357,8 +337,7 @@ impl<'a> Page<'a> {
         let play = look
             .icon_button(Icon::Play, "Play", message(Event::Preview(slot)))
             .size(32.0, 18);
-        if !voice.uses_custom_sounds() || voice.discord_classic && !voice.classic_sounds.is_empty()
-        {
+        if !voice.uses_custom_sounds() || voice.uses_classic() {
             return form::beside(label, play);
         }
 

@@ -49,11 +49,21 @@ impl Application {
     /// search from Discord's box does; or with nothing typed, ends the
     /// search. Discord doesn't search a box holding only filters' keys, nor
     /// past its longest.
-    pub(super) fn search(&mut self, query: String) -> Vec<Effect> {
+    pub(super) fn search(&mut self, query: String, all_dms: bool) -> Vec<Effect> {
         let query: String = query.trim().chars().take(MAX_LENGTH).collect();
         let (Some(place), false) = (self.state.search_place(), query.is_empty()) else {
             self.state.search = None;
             return vec![];
+        };
+        let place = if all_dms {
+            if !self.state.dm_that(|can| can.search).is_some_and(|room| {
+                discord::parse_room(&room.id).is_some_and(|(guild, _)| guild == "@me")
+            }) {
+                return vec![];
+            }
+            discord::ALL_DMS.to_owned()
+        } else {
+            place
         };
         if !asks_anything(&query, discord::parse_server(&place).is_some()) {
             return vec![];

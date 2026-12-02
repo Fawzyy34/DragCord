@@ -2033,6 +2033,20 @@ async fn a_server_channels_pins_and_search_show_its_members() {
     assert_eq!(total, 0);
     let (total, _) = found(run(Some(search("welcome in:nowhere"))).await).unwrap();
     assert_eq!(total, 0, "no welcome says nowhere");
+
+    let all_dms = Command::Discord(DiscordCommand::Search {
+        place: discord::ALL_DMS.into(),
+        query: "from:bob".into(),
+        sort: chat::SearchSort::Newest,
+        offset: 0,
+    });
+    let (_, hits) = found(run(Some(all_dms)).await).unwrap();
+    assert!(hits.iter().any(|hit| hit.message.body == "I'm in"));
+    assert!(
+        hits.iter()
+            .any(|hit| hit.message.body == "Did you see the trip notes?")
+    );
+    assert!(hits.iter().all(|hit| hit.room.starts_with("discord:@me:")));
 }
 
 #[tokio::test(flavor = "multi_thread")]

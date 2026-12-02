@@ -257,6 +257,7 @@ pub struct Prefs {
     pub unlock_nitro_emojis: bool,
     pub unlock_nitro_stickers: bool,
     pub expression_language: usize,
+    pub french_settings: bool,
 
     /// Messages: the clock, its seconds, the date's order (an index into
     /// `clock::DateFormat::ALL`, following the clock unless chosen), link
@@ -620,7 +621,11 @@ pub struct Voice {
     /// Yapfast's sounds: their instrument, how loud as a slider's
     /// percentage, and each one's own volume while adjusted.
     pub sound_set: yapfast_core::sounds::SoundSet,
-    pub discord_classic: bool,
+    pub discord_classic: Option<bool>,
+    #[serde(skip)]
+    pub(crate) classic_loading: bool,
+    #[serde(skip)]
+    pub(crate) classic_error: Option<String>,
     #[serde(skip)]
     pub(crate) classic_sounds: crate::custom_sounds::CustomSounds,
     pub sound_volume: Option<u8>,
@@ -637,6 +642,15 @@ pub struct Voice {
     pub(crate) custom_sounds: crate::custom_sounds::CustomSounds,
 }
 
+#[test]
+fn classic_is_the_default_and_explicit_sound_choices_win() {
+    assert!(Voice::default().wants_classic());
+    let custom: Voice = serde_json::from_str(r#"{"custom_sound_set":true}"#).unwrap();
+    assert!(!custom.wants_classic());
+    let other: Voice = serde_json::from_str(r#"{"discord_classic":false}"#).unwrap();
+    assert!(!other.wants_classic());
+}
+
 /// How calls decide when to send the microphone, as Discord's Input Mode.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -647,6 +661,14 @@ pub enum InputMode {
 }
 
 impl Voice {
+    pub(crate) fn wants_classic(&self) -> bool {
+        self.discord_classic.unwrap_or(!self.uses_custom_sounds())
+    }
+
+    pub(crate) fn uses_classic(&self) -> bool {
+        self.wants_classic() && !self.classic_sounds.is_empty()
+    }
+
     /// Tells the core how calls send and play.
     pub fn apply(&self) {
         use yapfast_core::{leveling, noise, push_to_talk, volume};
@@ -727,7 +749,7 @@ impl Voice {
     pub(crate) fn apply_rings(&self) {
         ring::set_custom(Tone::ALL.map(|tone| {
             let slot = custom_sounds::ring_slot(tone);
-            if self.discord_classic && !self.classic_sounds.is_empty() {
+            if self.uses_classic() {
                 return self.classic_sounds.get(&slot).cloned();
             }
             if !self.uses_custom_sounds() {
@@ -744,7 +766,7 @@ impl Voice {
     pub fn play_sound(&self, sound: yapfast_core::sounds::Sound, speaker: Option<&str>) {
         use yapfast_core::sounds;
         let gain = self.sound_gain(sound);
-        if self.discord_classic
+        if self.wants_classic()
             && let Some(samples) = self.classic_sounds.get(&SoundSlot::of_sound(sound))
         {
             let gain = if sound == sounds::Sound::Mention {
@@ -908,7 +930,7 @@ impl Layout {
     pub fn open(root: &Path, running: &str) -> Self {
         let fresh = !root.join(LAYOUT).exists();
         let mut layout = Self::read(root);
-        if layout.voice.discord_classic {
+        if layout.voice.wants_classic() {
             layout.voice.classic_sounds = custom_sounds::load_classic(root).unwrap_or_default();
         }
         if layout.voice.uses_custom_sounds() {

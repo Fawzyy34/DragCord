@@ -79,6 +79,7 @@ pub struct Voice {
 pub enum Event {
     Device(Drop, usize),
     Refresh,
+    Balanced,
     TestCamera,
     MicTest,
     Volume(bool, u32, bool),
@@ -268,6 +269,33 @@ impl Settings {
                 cx.layout.unmute_on_join = Some(on);
                 crate::layout::store(&root, "unmute_on_join", on);
             }
+            Event::Balanced => {
+                let defaults = crate::layout::Voice::default();
+                voice.level_voice = defaults.level_voice;
+                voice.noise_suppression = defaults.noise_suppression;
+                voice.noise_strength = defaults.noise_strength;
+                voice.reduce_room_echo = defaults.reduce_room_echo;
+                voice.windows_microphone_effects = defaults.windows_microphone_effects;
+                voice.discord_voice_qos = defaults.discord_voice_qos;
+                voice.voice_modules = defaults.voice_modules;
+                voice.input_sensitivity = defaults.input_sensitivity;
+                voice.apply();
+                crate::layout::store(&root, "level_voice", voice.level_voice);
+                crate::layout::store(&root, "noise_suppression", voice.noise_suppression);
+                crate::layout::store(&root, "noise_strength", voice.noise_strength);
+                crate::layout::store(&root, "reduce_room_echo", voice.reduce_room_echo);
+                crate::layout::store(
+                    &root,
+                    "windows_microphone_effects",
+                    voice.windows_microphone_effects,
+                );
+                crate::layout::store(&root, "discord_voice_qos", voice.discord_voice_qos);
+                crate::layout::store(&root, "voice_modules", voice.voice_modules);
+                crate::layout::store(&root, "input_sensitivity", voice.input_sensitivity);
+                self.voice.gate = None;
+                self.meter_gate(cx);
+                cx.request(Request::Changed(Shown::Noise));
+            }
             Event::LevelVoice(on) => {
                 voice.level_voice = Some(on);
                 yapfast_core::leveling::set_enabled(on);
@@ -454,13 +482,13 @@ impl<'a> Page<'a> {
         let mic_volume = u32::from(voice.microphone_volume.unwrap_or(100));
         let speaker_volume = u32::from(voice.speaker_volume.unwrap_or(100));
         let mut parts = vec![
-            form::title(theme, "Voice & video"),
+            form::title(theme, self.tr("Voice & video", "Voix et vidéo")),
             form::halves(
                 form::group([
                     form::heading(theme, "MICROPHONE"),
                     device(Drop::Microphone, microphones, microphone),
                     slider(
-                        "Microphone volume",
+                        self.tr("Microphone volume", "Volume du microphone"),
                         mic_volume,
                         u32::from(MAX_PERCENT),
                         |value| voice_message(Event::Volume(true, value, false)),
@@ -469,10 +497,10 @@ impl<'a> Page<'a> {
                     .view(theme),
                 ]),
                 form::group([
-                    form::heading(theme, "SPEAKERS"),
+                    form::heading(theme, self.tr("SPEAKERS", "HAUT-PARLEURS")),
                     device(Drop::Speaker, speakers, speaker),
                     slider(
-                        "Speaker volume",
+                        self.tr("Speaker volume", "Volume de sortie"),
                         speaker_volume,
                         u32::from(MAX_PERCENT),
                         |value| voice_message(Event::Volume(false, value, false)),
@@ -492,7 +520,7 @@ impl<'a> Page<'a> {
             parts.push(self.mic_test());
         }
         let mut camera_group = vec![
-            form::heading(theme, "CAMERA"),
+            form::heading(theme, self.tr("CAMERA", "CAMÉRA")),
             device(Drop::Camera, cameras, camera),
         ];
         if state.cameras.is_empty() {
@@ -504,7 +532,7 @@ impl<'a> Page<'a> {
         parts.push(form::halves(
             form::group(camera_group),
             form::group([
-                form::heading(theme, "PREVIEW"),
+                form::heading(theme, self.tr("PREVIEW", "APERÇU")),
                 self.camera_preview(),
                 form::buttons([action(
                     theme,
@@ -522,7 +550,7 @@ impl<'a> Page<'a> {
         ));
         parts.push(form::buttons([action(
             theme,
-            "Refresh devices",
+            self.tr("Refresh devices", "Actualiser les appareils"),
             Kind::Ghost,
             Some(voice_message(Event::Refresh)),
         )
@@ -534,6 +562,19 @@ impl<'a> Page<'a> {
         )
         .into()]));
         parts.push(form::rule(theme));
+        parts.push(form::beside(
+            form::note(
+                theme,
+                self.tr("DeepFilterNet Medium and 128 kbps Opus. Extra room-echo processing is off.", "DeepFilterNet moyen et Opus à 128 kbit/s. Traitement supplémentaire de la réverbération désactivé."),
+            ),
+            action(
+                theme,
+                self.tr("Apply balanced voice settings", "Appliquer le profil vocal équilibré"),
+                Kind::Plain,
+                Some(voice_message(Event::Balanced)),
+            )
+            .small(),
+        ));
         let unmute = self.cx.layout.unmute_on_join.unwrap_or(true);
         parts.push(
             switch(
@@ -547,7 +588,7 @@ impl<'a> Page<'a> {
         let level = voice.level_voice.unwrap_or(true);
         parts.push(
             switch(
-                "Even out your voice",
+                self.tr("Even out your voice", "Égaliser le volume de la voix"),
                 level,
                 Some(voice_message(Event::LevelVoice(!level))),
             )
@@ -559,10 +600,13 @@ impl<'a> Page<'a> {
         }
         let push = voice.input_mode == InputMode::PushToTalk;
         parts.push(form::group([
-            form::heading(theme, "INPUT MODE"),
+            form::heading(theme, self.tr("INPUT MODE", "MODE DE SAISIE")),
             choices(
                 theme,
-                &["Voice activity", "Push to talk"],
+                &[
+                    self.tr("Voice activity", "Activité vocale"),
+                    self.tr("Push to talk", "Appuyer pour parler"),
+                ],
                 usize::from(push),
                 |index| voice_message(Event::InputMode(index)),
             ),
@@ -639,7 +683,7 @@ impl<'a> Page<'a> {
         let mut parts = vec![self.voice_modules()];
         if processed {
             parts.push(form::group([
-            form::heading(theme, "NOISE SUPPRESSION IN DISCORD CALLS"),
+            form::heading(theme, self.tr("NOISE SUPPRESSION IN DISCORD CALLS", "SUPPRESSION DU BRUIT DANS LES APPELS DISCORD")),
             choices(
                 theme,
                 &["DeepFilterNet", "RNNoise", "Off"],
@@ -658,7 +702,7 @@ impl<'a> Page<'a> {
                 .position(|kind| *kind == voice.noise_strength)
                 .unwrap_or(1);
             parts.push(form::group([
-                form::heading(theme, "NOISE SUPPRESSION STRENGTH"),
+                form::heading(theme, self.tr("NOISE SUPPRESSION STRENGTH", "INTENSITÉ DE LA SUPPRESSION DU BRUIT")),
                 choices(theme, &["Full", "Medium", "Light"], strength, |index| {
                     voice_message(Event::Strength(index))
                 }),
@@ -729,9 +773,9 @@ impl<'a> Page<'a> {
         let kbps = modules.bitrate_kbps.clamp(LEAST_KBPS, MOST_KBPS);
         let boost = modules.boost_db.clamp(0.0, MOST_BOOST_DB).round() as u32;
         let mut parts = vec![
-            form::heading(theme, "VOICE MODULES IN DISCORD CALLS"),
+            form::heading(theme, self.tr("VOICE MODULES IN DISCORD CALLS", "TRAITEMENT VOCAL DANS LES APPELS DISCORD")),
             switch(
-                "Raw microphone",
+                self.tr("Raw microphone", "Microphone brut"),
                 modules.raw,
                 Some(voice_message(Event::RawMicrophone(!modules.raw))),
             )
@@ -742,13 +786,13 @@ impl<'a> Page<'a> {
             })
             .view(look),
             switch(
-                "Stereo microphone",
+                self.tr("Stereo microphone", "Microphone stéréo"),
                 modules.stereo,
                 Some(voice_message(Event::StereoMicrophone(!modules.stereo))),
             )
             .description("Records both channels of your microphone or audio interface and sends them apart. DragCord's voice processing hears one channel, so stereo goes out raw. Others hear stereo in Discord's desktop app and DragCord; the browser and phones may play it as mono.")
             .view(look),
-            slider("Bitrate", kbps - LEAST_KBPS, MOST_KBPS - LEAST_KBPS, |value| {
+            slider(self.tr("Bitrate", "Débit"), kbps - LEAST_KBPS, MOST_KBPS - LEAST_KBPS, |value| {
                 voice_message(Event::Bitrate(value, false))
             })
             .step(1)
@@ -773,7 +817,7 @@ impl<'a> Page<'a> {
         });
         parts.push(
             switch(
-                "Constant bitrate",
+                self.tr("Constant bitrate", "Débit constant"),
                 modules.constant_bitrate,
                 Some(voice_message(Event::ConstantBitrate(
                     !modules.constant_bitrate,
@@ -786,9 +830,12 @@ impl<'a> Page<'a> {
         );
         let gain = 10f32.powf(boost as f32 / 20.0);
         parts.push(
-            slider("Microphone boost", boost, MOST_BOOST_DB as u32, |value| {
-                voice_message(Event::Boost(value, false))
-            })
+            slider(
+                self.tr("Microphone boost", "Amplification du microphone"),
+                boost,
+                MOST_BOOST_DB as u32,
+                |value| voice_message(Event::Boost(value, false)),
+            )
             .step(1)
             .mark(false)
             .shown(if boost == 0 {
@@ -1051,7 +1098,7 @@ impl<'a> Page<'a> {
             form::heading(theme, "INPUT SENSITIVITY IN DISCORD CALLS"),
             column![
                 row![
-                    text("Input sensitivity")
+                    text(self.tr("Input sensitivity", "Sensibilité d’entrée"))
                         .size(13)
                         .font(SEMIBOLD)
                         .color(theme.secondary)
@@ -1121,14 +1168,14 @@ impl<'a> Page<'a> {
             if testing {
                 "Stop testing"
             } else {
-                "Let's check"
+                self.tr("Let's check", "C’est parti")
             },
             Kind::Primary,
             Some(voice_message(Event::MicTest)),
         )
         .small();
         let mut group = vec![
-            form::heading(theme, "MIC TEST"),
+            form::heading(theme, self.tr("MIC TEST", "TEST DU MICRO")),
             form::note(
                 theme,
                 "Having mic issues? Start a test and say something fun, and DragCord plays your voice back to you, with your noise suppression and volumes. Wear headphones, or it echoes.",

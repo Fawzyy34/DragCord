@@ -115,37 +115,37 @@ impl<'a> Page<'a> {
         };
         form::page([
             form::title(theme, "Messages"),
-            form::heading(theme, "EXPRESSION SETTINGS LANGUAGE"),
+            form::heading(theme, self.tr("EMOJI AND STICKER SETTINGS LANGUAGE", "LANGUE DES OPTIONS D’ÉMOJIS ET DE STICKERS")),
             crate::controls::choices_within(theme, &LANGUAGES, language, 520.0, |index| pref(Pref::ExpressionLanguage(index))),
             self.flip(emoji, details, prefs.unlock_nitro_emojis, Pref::UnlockNitroEmojis),
             self.flip(sticker, details, prefs.unlock_nitro_stickers, Pref::UnlockNitroStickers),
             preview,
             form::group([
-                form::heading(theme, "CLOCK"),
+                form::heading(theme, self.tr("CLOCK", "HEURE")),
                 choices(theme, &["24-hour", "12-hour"], usize::from(twelve), |index| {
                     pref(Pref::TwelveHour(index == 1))
                 }),
                 switch(
-                    "Show seconds",
+                    self.tr("Show seconds", "Afficher les secondes"),
                     prefs.clock_seconds,
                     Some(pref(Pref::Seconds(!prefs.clock_seconds))),
                 )
                 .description("Message times show them, as 21:41:05.")
                 .view(self.cx.look),
-                form::heading(theme, "DATE FORMAT"),
+                form::heading(theme, self.tr("DATE FORMAT", "FORMAT DE DATE")),
                 choices(theme, &DATE_FORMATS, date, |index| {
                     pref(Pref::DateFormat(index))
                 }),
             ]),
             form::rule(theme),
             self.flip(
-                "Show link previews",
+                self.tr("Show link previews", "Afficher les aperçus des liens"),
                 "Cards for links, videos and bots under messages. Linked pictures still show.",
                 prefs.link_previews.unwrap_or(true),
                 Pref::LinkPreviews,
             ),
             self.flip(
-                "Collapse long messages",
+                self.tr("Collapse long messages", "Réduire les messages longs"),
                 "Long messages and code show their first lines, with Show more to see the rest.",
                 self.cx.layout.collapse_long,
                 Pref::CollapseLong,

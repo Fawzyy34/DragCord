@@ -111,6 +111,56 @@ pub enum Searched {
     Indexing(Option<u64>),
 }
 
+fn private_search_body(params: &[(&str, String)], sort: search::Sort, offset: u32) -> Value {
+    let mut tab = serde_json::Map::new();
+    tab.insert("offset".into(), json!(offset));
+    for (name, value) in params.iter().chain(&sort.params()) {
+        match *name {
+            "pinned" => {
+                tab.insert((*name).into(), json!(value == "true"));
+            }
+            "content" | "min_id" | "max_id" | "sort_by" | "sort_order" => {
+                tab.insert((*name).into(), json!(value));
+            }
+            "author_id"
+            | "mentions"
+            | "has"
+            | "author_type"
+            | "link_hostname"
+            | "attachment_filename"
+            | "attachment_extension" => {
+                let values = tab.entry((*name).to_owned()).or_insert_with(|| json!([]));
+                values
+                    .as_array_mut()
+                    .expect("search filter is an array")
+                    .push(json!(value));
+            }
+            _ => {}
+        }
+    }
+    json!({ "tabs": { "messages": tab } })
+}
+
+#[test]
+fn private_search_preserves_filter_types_and_page() {
+    assert_eq!(
+        private_search_body(
+            &[
+                ("content", "weekend".into()),
+                ("author_id", "12".into()),
+                ("author_id", "34".into()),
+                ("pinned", "false".into())
+            ],
+            search::Sort::Oldest,
+            25,
+        ),
+        json!({"tabs": {"messages": {
+            "content": "weekend", "author_id": ["12", "34"], "pinned": false,
+            "sort_by": "timestamp", "sort_order": "asc", "offset": 25
+        }}})
+    );
+}
+
 /// How many audit log entries Audit Log fetches at a time, as Discord's
 /// client does; a page this full may have older ones.
 pub const AUDIT_PAGE: usize = 50;
@@ -1192,6 +1242,42 @@ impl Api {
         let page =
             serde_json::from_slice(&body).context("could not understand Discord's answer")?;
         Ok(Searched::Page(page))
+    }
+
+    /// One search across all DMs and group DMs. The tab API returns the same
+    /// hit lists as the channel endpoint, wrapped under a named tab.
+    pub async fn search_private(
+        &self,
+        params: &[(&str, String)],
+        sort: search::Sort,
+        offset: u32,
+    ) -> Result<Searched> {
+        let request = with_json(
+            self.request(Method::POST, "/users/@me/messages/search/tabs"),
+            &private_search_body(params, sort, offset),
+        );
+        let response = self.execute(request).await?;
+        let status = response.status();
+        let body = response
+            .bytes()
+            .await
+            .context("could not read private search results")?;
+        let mut answer: Value =
+            serde_json::from_slice(&body).context("could not understand private search results")?;
+        if status == StatusCode::ACCEPTED {
+            let retry = answer["retry_after"]
+                .as_f64()
+                .filter(|seconds| seconds.is_finite() && *seconds >= 0.0)
+                .map(|seconds| seconds.ceil() as u64);
+            return Ok(Searched::Indexing(retry));
+        }
+        let indexing = answer["doing_deep_historical_index"].take();
+        let mut tab = answer["tabs"]["messages"].take();
+        if !tab.is_object() {
+            bail!("Discord returned no messages tab for the private search");
+        }
+        tab["doing_deep_historical_index"] = indexing;
+        Ok(Searched::Page(tab))
     }
 
     /// Discord's answer to a search of a channel's threads, as its client's

@@ -83,7 +83,7 @@ pub fn prepare(path: &Path) -> Result<Vec<u8>, String> {
 
 /// Replaces the saved copy only once the new file is complete.
 pub fn save(root: &Path, target: IconTarget, png: &[u8]) -> Result<(), String> {
-    let save = "Could not save the icon in Yapfast’s data folder.";
+    let save = "Could not save the icon in DragCord’s data folder.";
     std::fs::create_dir_all(root).map_err(|_| save)?;
     let mut file = tempfile::NamedTempFile::new_in(root).map_err(|_| save)?;
     file.write_all(png).map_err(|_| save)?;
@@ -102,6 +102,7 @@ impl Artwork {
     pub fn load(root: &Path, target: IconTarget, choice: &IconChoice) -> Self {
         match choice {
             IconChoice::Default => Self::Default,
+            IconChoice::Theme(id) if matches!(id.as_str(), "discord-auto" | "yap") => Self::Default,
             IconChoice::Theme(id) => {
                 theme::find(id).map_or(Self::Default, |preset| Self::Theme(&preset.theme))
             }
@@ -126,8 +127,9 @@ impl Artwork {
             Self::Default => rasterize(svg.as_bytes(), size),
             Self::Theme(theme) => {
                 let svg = svg
-                    .replace("#5865f2", &format!("#{:06x}", theme.accent.rgb_part()))
-                    .replace("#ffffff", &format!("#{:06x}", theme.on_accent.rgb_part()));
+                    .replace("#5865f2", &format!("#{:06x}", theme.sunken.rgb_part()))
+                    .replace("#ffffff", &format!("#{:06x}", theme.accent.rgb_part()))
+                    .replace("#303a9c", &format!("#{:06x}", theme.sunken.rgb_part()));
                 rasterize(svg.as_bytes(), size)
             }
             Self::Custom(image) => Some(rgba(scale(image, size))),

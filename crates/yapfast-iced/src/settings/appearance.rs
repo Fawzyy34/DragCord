@@ -619,7 +619,7 @@ impl Settings {
                 let file = rfd::AsyncFileDialog::new()
                     .set_title("Export theme")
                     .set_file_name(file_name)
-                    .add_filter("Yapfast theme", &["json"])
+                    .add_filter("DragCord theme", &["json"])
                     .save_file()
                     .await?;
                 let result = std::fs::write(file.path(), text).map_err(|error| error.to_string());
@@ -770,7 +770,7 @@ fn import_dialog() -> iced::Task<Message> {
         async {
             rfd::AsyncFileDialog::new()
                 .set_title("Import theme")
-                .add_filter("Yapfast theme", &["json"])
+                .add_filter("DragCord theme", &["json"])
                 .pick_file()
                 .await
                 .map(|file| file.path().to_owned())
@@ -1001,7 +1001,17 @@ impl<'a> Page<'a> {
                 )
             },
         );
-        let mut head = vec![form::title(theme, "Appearance")];
+        let mut head = vec![form::title(theme, self.section_title(super::Section::Appearance)),
+            form::group([
+                form::heading(theme, self.tr("SETTINGS LANGUAGE", "LANGUE DES PARAMÈTRES")),
+                crate::controls::choices(theme, &["English", "Français"], usize::from(prefs.french_settings), |index| {
+                    crate::app::settings(SettingsEvent::Pref(super::pages::Pref::FrenchSettings(index == 1)))
+                }),
+                form::note(theme, self.tr(
+                    "French covers the settings menu and key controls. Other screens use English.",
+                    "Le français couvre le menu des paramètres et les réglages principaux. Les autres écrans sont en anglais.",
+                )),
+            ])];
         head.extend(self.theme_note());
         head.extend([
             form::group([
@@ -1013,18 +1023,18 @@ impl<'a> Page<'a> {
             installed_note,
             theme_options,
             switch(
-                "Readable text",
+                self.tr("Readable text", "Texte lisible"),
                 self.cx.layout.readable_text,
                 Some(theme_message(Event::ReadableText(
                     !self.cx.layout.readable_text,
                 ))),
             )
             .description(
-                "Messages, names, channels and what you type use Yapfast's own font in every theme. The theme's art, colours and layout stay.",
+                "Messages, names, channels and what you type use DragCord's own font in every theme. The theme's art, colours and layout stay.",
             )
             .view(self.cx.look),
             switch(
-                "Draw text glow",
+                self.tr("Draw text glow", "Afficher le halo du texte"),
                 self.cx.layout.prefs.text_glow.unwrap_or(true),
                 Some(theme_message(Event::TextGlow(
                     !self.cx.layout.prefs.text_glow.unwrap_or(true),
@@ -1523,7 +1533,7 @@ impl<'a> Page<'a> {
                 super::pages::Pref::SystemTitleBar(!system),
             ))),
         )
-        .description("Your desktop draws the window's title bar and buttons, as on its other windows. Off, Yapfast draws its own.")
+        .description("Your desktop draws the window's title bar and buttons, as on its other windows. Off, DragCord draws its own.")
         .view(self.cx.look);
         // Discord's own bar may go in either, for the room it takes or the
         // two bars it makes; its Inbox and Help move to the channel's
@@ -1531,12 +1541,15 @@ impl<'a> Page<'a> {
         let discord_bar = self.cx.layout.discord_bar.unwrap_or(true);
         let (label, off) = if system {
             (
-                "Show Discord's bar under it",
+                self.tr(
+                    "Show Discord's bar under it",
+                    "Afficher la barre Discord en dessous",
+                ),
                 "Off, the desktop's title bar alone, and the Inbox and Help in the channel's header.",
             )
         } else {
             (
-                "Show Discord's bar in it",
+                self.tr("Show Discord's bar in it", "Intégrer la barre Discord"),
                 "Off, a slim bar keeps only the window's buttons, and the Inbox and Help go to the channel's header.",
             )
         };

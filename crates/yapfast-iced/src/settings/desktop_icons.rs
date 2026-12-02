@@ -71,8 +71,10 @@ impl Icons {
 
 impl Grid {
     fn new(root: &Path, target: IconTarget) -> Self {
-        let presets = BUILT_IN
-            .iter()
+        let presets = std::iter::once(&yapfast_core::theme::YAP_BUILT_IN)
+            .chain(BUILT_IN.iter().filter(|preset| preset.id != YAP))
+            // Auto follows the theme's system setting and adds no icon artwork.
+            .filter(|preset| preset.id != "discord-auto")
             .map(|preset| {
                 let icon = if preset.id == YAP {
                     IconChoice::Default
@@ -207,14 +209,14 @@ impl<'a> Page<'a> {
         let mut parts = vec![
             form::rule(theme),
             self.icon_picker(
-                "APPLICATION ICON",
+                self.tr("APPLICATION ICON", "ICÔNE DE L’APPLICATION"),
                 IconTarget::Application,
                 &prefs.application_icon,
                 &icons.application,
                 icons,
             ),
             form::switch(
-                "Use the application icon in the tray",
+                self.tr("Use the application icon in the tray", "Utiliser l’icône de l’application dans la zone de notification"),
                 follows,
                 enabled.then(|| message(Event::FollowApplication(!follows))),
             )
@@ -244,7 +246,10 @@ impl<'a> Page<'a> {
     ) -> Element<'a, Message> {
         let look = self.cx.look;
         let chosen = match choice {
-            IconChoice::Theme(id) if id == YAP || yapfast_core::theme::find(id).is_none() => {
+            IconChoice::Theme(id)
+                if matches!(id.as_str(), YAP | "discord-auto")
+                    || yapfast_core::theme::find(id).is_none() =>
+            {
                 &IconChoice::Default
             }
             IconChoice::Custom if grid.custom.is_none() => &IconChoice::Default,
@@ -293,7 +298,7 @@ impl<'a> Page<'a> {
         let label = if saved {
             "Custom image"
         } else {
-            "Upload image…"
+            self.tr("Upload image…", "Importer une image…")
         };
         let face = self
             .icon_face(label, preview, current, width)

@@ -205,6 +205,7 @@ pub enum Icon {
     Video,
     Trophy,
     Logo,
+    DragCord,
     TriangleAlert,
     Check,
     Lock,
@@ -383,6 +384,7 @@ impl Icon {
     /// have no package replacement.
     fn name(self) -> Option<Cow<'static, str>> {
         let special = match self {
+            Self::DragCord => return None,
             Self::PlayMark => "play",
             Self::Volume => "volume-2",
             Self::VolumeOff => "volume-x",
@@ -486,6 +488,7 @@ impl Icon {
             Icon::Video => icon!("video.svg"),
             Icon::Trophy => icon!("trophy.svg"),
             Icon::Logo => icon!("logo.svg"),
+            Icon::DragCord => include_str!("../../../assets/icons/app/icon.svg"),
             Icon::TriangleAlert => icon!("triangle-alert.svg"),
             Icon::Check => icon!("check.svg"),
             Icon::Square => icon!("square.svg"),

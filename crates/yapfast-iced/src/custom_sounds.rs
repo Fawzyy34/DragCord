@@ -85,7 +85,7 @@ pub(crate) fn load_classic(root: &Path) -> Option<CustomSounds> {
 
 pub(crate) async fn import_classic(root: PathBuf) -> Result<CustomSounds, String> {
     let client = reqwest::Client::builder()
-        .user_agent(concat!("Discord(Y)/", env!("CARGO_PKG_VERSION")))
+        .user_agent(concat!("DragCord/", env!("CARGO_PKG_VERSION")))
         .https_only(true)
         .redirect(reqwest::redirect::Policy::none())
         .timeout(std::time::Duration::from_secs(12))

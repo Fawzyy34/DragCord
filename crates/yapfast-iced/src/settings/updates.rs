@@ -51,7 +51,9 @@ impl<'a> Page<'a> {
         }
         let status = match shown.status {
             UpdateStatus::Checking => "Checking for updates…".to_owned(),
-            UpdateStatus::Current => "You're up to date.".to_owned(),
+            UpdateStatus::Current => self
+                .tr("You're up to date.", "Tu utilises la dernière version.")
+                .to_owned(),
             UpdateStatus::Available => format!("DragCord {} is available.", shown.latest),
             UpdateStatus::Skipped => format!(
                 "You skipped {}. We'll tell you about the next one.",
@@ -191,7 +193,7 @@ impl<'a> Page<'a> {
             buttons.push(
                 action(
                     theme,
-                    "Check now",
+                    self.tr("Check now", "Vérifier maintenant"),
                     Kind::Plain,
                     (shown.status != UpdateStatus::Checking)
                         .then(|| update_message(Event::CheckNow)),
