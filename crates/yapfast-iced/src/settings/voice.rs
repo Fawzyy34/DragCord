@@ -569,9 +569,9 @@ impl<'a> Page<'a> {
             form::note(
                 theme,
                 if push {
-                    "Yapfast sends your microphone only while you hold a key."
+                    "DragCord sends your microphone only while you hold a key."
                 } else {
-                    "Yapfast sends your voice when it hears you speak."
+                    "DragCord sends your voice when it hears you speak."
                 },
             ),
         ]));
@@ -713,7 +713,7 @@ impl<'a> Page<'a> {
                     effects,
                     Some(voice_message(Event::WindowsEffects(!effects))),
                 )
-                .description("Runs the effects Windows and your sound driver add to the microphone, such as their own noise suppression. Off, Yapfast skips them, as they can muffle your voice on top of Yapfast's. Turn it on if your microphone sounds worse without them, as some laptop microphones can.")
+                .description("Runs the effects Windows and your sound driver add to the microphone, such as their own noise suppression. Off, DragCord skips them, as they can muffle your voice on top of DragCord's. Turn it on if your microphone sounds worse without them, as some laptop microphones can.")
                 .view(self.cx.look),
             );
         }
@@ -746,7 +746,7 @@ impl<'a> Page<'a> {
                 modules.stereo,
                 Some(voice_message(Event::StereoMicrophone(!modules.stereo))),
             )
-            .description("Records both channels of your microphone or audio interface and sends them apart. Yapfast's voice processing hears one channel, so stereo goes out raw. Others hear stereo in Discord's desktop app and Yapfast; the browser and phones may play it as mono.")
+            .description("Records both channels of your microphone or audio interface and sends them apart. DragCord's voice processing hears one channel, so stereo goes out raw. Others hear stereo in Discord's desktop app and DragCord; the browser and phones may play it as mono.")
             .view(look),
             slider("Bitrate", kbps - LEAST_KBPS, MOST_KBPS - LEAST_KBPS, |value| {
                 voice_message(Event::Bitrate(value, false))
@@ -760,7 +760,7 @@ impl<'a> Page<'a> {
         parts.push(if kbps > DEFAULT_KBPS {
             form::note_in(
                 format!(
-                    "More than Yapfast sends unless changed ({DEFAULT_KBPS} kbps). Uses about {} KB of upload a second, and a weak connection may drop more of it.",
+                    "More than DragCord sends unless changed ({DEFAULT_KBPS} kbps). Uses about {} KB of upload a second, and a weak connection may drop more of it.",
                     kbps / 8
                 ),
                 theme.loud,
@@ -768,7 +768,7 @@ impl<'a> Page<'a> {
         } else {
             form::note(
                 theme,
-                "Discord's own app sends the channel's bitrate, 64 kbps unless the server changes it, and at most 384 kbps on a server with three boosts, which is as far as this goes. Yapfast sends 128 kbps unless changed.",
+                "Discord's own app sends the channel's bitrate, 64 kbps unless the server changes it, and at most 384 kbps on a server with three boosts, which is as far as this goes. DragCord sends 128 kbps unless changed.",
             )
         });
         parts.push(
@@ -1043,9 +1043,9 @@ impl<'a> Page<'a> {
             .as_ref()
             .is_some_and(|gate| gate.failed())
         {
-            "Yapfast can't read this microphone. Check that it's connected, or choose another."
+            "DragCord can't read this microphone. Check that it's connected, or choose another."
         } else {
-            "Yapfast sends your voice when it's louder than the handle, and other sounds when they're 18 dB louder still. The bar is your microphone after noise suppression and at its volume, as Yapfast hears it to decide."
+            "DragCord sends your voice when it's louder than the handle, and other sounds when they're 18 dB louder still. The bar is your microphone after noise suppression and at its volume, as DragCord hears it to decide."
         };
         form::group([
             form::heading(theme, "INPUT SENSITIVITY IN DISCORD CALLS"),
@@ -1092,15 +1092,15 @@ impl<'a> Page<'a> {
             match gate {
                 None => ("", ""),
                 Some(gate) if gate.failed() => (
-                    "Yapfast can't read this microphone.",
+                    "DragCord can't read this microphone.",
                     "Check that it's connected, or choose another.",
                 ),
                 Some(gate) if gate.playback_failed() => (
-                    "Yapfast can't play your voice back.",
+                    "DragCord can't play your voice back.",
                     "Check your speakers, or choose others.",
                 ),
                 Some(gate) if gate.no_input() => (
-                    "Yapfast isn't detecting any input from your mic.",
+                    "DragCord isn't detecting any input from your mic.",
                     "Please check that you've selected the right input device.",
                 ),
                 Some(_) => ("Playing back your beautiful voice", ""),
@@ -1131,7 +1131,7 @@ impl<'a> Page<'a> {
             form::heading(theme, "MIC TEST"),
             form::note(
                 theme,
-                "Having mic issues? Start a test and say something fun, and Yapfast plays your voice back to you, with your noise suppression and volumes. Wear headphones, or it echoes.",
+                "Having mic issues? Start a test and say something fun, and DragCord plays your voice back to you, with your noise suppression and volumes. Wear headphones, or it echoes.",
             ),
             row![
                 button,

@@ -357,7 +357,7 @@ pub fn view<'a>(cx: Ctx<'a>) -> Element<'a, Message> {
     )
     .style(scrollbar(theme))
     .height(Length::Fill);
-    let wordmark = container(text("Yapfast").size(24).font(BOLD).color(theme.accent))
+    let wordmark = container(text("DragCord").size(24).font(BOLD).color(theme.accent))
         .padding(Padding {
             top: 24.0,
             right: 0.0,
@@ -377,7 +377,7 @@ fn discord_form<'a>(cx: Ctx<'a>) -> Element<'a, Message> {
     let theme = cx.look.theme;
     let state = cx.state;
     let mut form = column![
-        title(theme, "Sign in to Yapfast"),
+        title(theme, "Sign in to DragCord"),
         text("Link your Discord account with your phone.")
             .color(theme.secondary)
             .align_x(Alignment::Center)
@@ -621,7 +621,7 @@ fn matrix_form<'a>(cx: Ctx<'a>) -> Element<'a, Message> {
             .on_submit(Message::SignIn(Event::Login));
     }
     let mut form = column![
-        title(theme, "Sign in to Yapfast"),
+        title(theme, "Sign in to DragCord"),
         text("Use your existing Matrix account.")
             .color(theme.secondary)
             .align_x(Alignment::Center)
