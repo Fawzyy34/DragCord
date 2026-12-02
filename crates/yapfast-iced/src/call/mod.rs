@@ -51,6 +51,7 @@ use crate::app::{App, Message};
 /// scroll, what's open, the corner picture, the ring.
 #[derive(Default)]
 pub struct Call {
+    pub skip_switch_question: bool,
     pub focus: Option<Focus>,
     /// The large stream's zoom, from the wheel and drags over it.
     pub stream_zoom: crate::media_zoom::StreamZoom,
@@ -239,6 +240,7 @@ pub enum Event {
     Start(bool),
     /// Switching calls confirmed, or not.
     Switch(bool),
+    ToggleSkipSwitchQuestion,
     /// The corner picture pressed, its grip's or elsewhere; the pointer
     /// moved to here in the window while it's held, and let go.
     Grab,
@@ -493,8 +495,23 @@ pub fn update(app: &mut App, event: Event) -> Task<Message> {
                 Action::RequestJoinVoice(room)
             }
         }
-        Event::Switch(true) => Action::ConfirmVoiceSwitch,
-        Event::Switch(false) => Action::CancelVoiceSwitch,
+        Event::ToggleSkipSwitchQuestion => {
+            app.call.skip_switch_question = !app.call.skip_switch_question;
+            return Task::none();
+        }
+        Event::Switch(confirmed) => {
+            let skip = std::mem::take(&mut app.call.skip_switch_question);
+            if confirmed && skip && app.client.state().voice.active() {
+                app.layout.skip_voice_switch_confirmation = true;
+                app.client.app.skip_voice_switch_confirmation = true;
+                crate::layout::store(app.client.root(), "skip_voice_switch_confirmation", true);
+            }
+            if confirmed {
+                Action::ConfirmVoiceSwitch
+            } else {
+                Action::CancelVoiceSwitch
+            }
+        }
         Event::Grab => {
             // Its grip makes it larger or smaller; anywhere else, it moves.
             let at = app.pressed.get();

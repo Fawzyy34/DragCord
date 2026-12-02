@@ -695,6 +695,8 @@ impl Sink {
     /// Shows a local preview while the window takes frames and sends the
     /// original frame to Discord once the stream has a server.
     fn frame(&mut self, picture: &I420Buffer) -> Result<()> {
+        // Encode first so the local preview and thumbnail never delay this frame's send.
+        self.send_frame(picture)?;
         let (width, height) = (picture.width(), picture.height());
         if self.local_preview_due(Instant::now()) {
             // At the size the window draws it: at most 720p, or the
@@ -728,6 +730,11 @@ impl Sink {
             }
             self.preview_due = Some(Instant::now() + THUMBNAIL_EVERY);
         }
+        Ok(())
+    }
+
+    fn send_frame(&mut self, picture: &I420Buffer) -> Result<()> {
+        let (width, height) = (picture.width(), picture.height());
         if let Some(server) = self.server.take() {
             let (offers, encoder) = self.offers(width, height)?;
             let sender = StreamSender::start(server, width, height, self.fps, offers)?;

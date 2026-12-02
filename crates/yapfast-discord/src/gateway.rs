@@ -342,6 +342,7 @@ impl Gateway {
     ) -> Result<(Self, Value)> {
         let mut connection = Connection {
             socket: open(url).await?,
+            connect_url: url.to_owned(),
             inflater: Inflater::default(),
             sequence: None,
             interval: Duration::from_secs(40),
@@ -681,6 +682,7 @@ impl Limiter {
 /// One connection to the gateway, and the session it carries on.
 struct Connection {
     socket: Socket,
+    connect_url: String,
     inflater: Inflater,
     sequence: Option<u64>,
     interval: Duration,
@@ -743,7 +745,7 @@ impl Connection {
                     }
                     self.write(HEARTBEAT, &json!(self.sequence)).await?;
                     self.acked = false;
-                    self.next_heartbeat += self.interval;
+                    self.next_heartbeat = Instant::now() + self.interval;
                 }
                 () = tokio::time::sleep_until(free_at), if held.is_some() => {
                     if let Some((op, data)) = held.as_ref() {
@@ -866,13 +868,15 @@ impl Connection {
             && !lost
                 .downcast_ref::<Closed>()
                 .is_some_and(Closed::ends_session);
-        let (Some(session_id), Some(resume_url), true) =
-            (self.session_id.clone(), self.resume_url.clone(), resumable)
-        else {
+        let (Some(session_id), true) = (self.session_id.clone(), resumable) else {
             return Err(lost);
         };
         tracing::info!(error = %lost, "resuming the Discord gateway session");
-        let url = format!("{}{QUERY}", resume_url.trim_end_matches('/'));
+        let primary = self
+            .resume_url
+            .as_ref()
+            .map(|url| format!("{}{QUERY}", url.trim_end_matches('/')));
+        let original = self.connect_url.clone();
         loop {
             if self.resumes >= RESUME_TRIES {
                 return Err(lost.context("could not resume the gateway session"));
@@ -883,8 +887,14 @@ impl Connection {
                     + rand::random_range(Duration::ZERO..RESUME_WAIT);
                 tokio::time::sleep(wait).await;
             }
+            // Alternate with the original gateway if the preferred host cannot resume.
+            let url = if self.resumes.is_multiple_of(2) {
+                primary.as_deref().unwrap_or(&original)
+            } else {
+                &original
+            };
             self.resumes += 1;
-            match self.reconnect(&url, &session_id).await {
+            match self.reconnect(url, &session_id).await {
                 Ok(()) => return Ok(()),
                 Err(error) => tracing::warn!(%error, "could not resume the gateway session"),
             }
@@ -1154,6 +1164,7 @@ mod tests {
         let (socket, _peer) = tokio::join!(open(&discord.url), discord.accept(SLOW_HEARTBEAT));
         let mut connection = Connection {
             socket: socket.unwrap(),
+            connect_url: discord.url.clone(),
             inflater: Inflater::default(),
             sequence: None,
             interval: SLOW_HEARTBEAT,

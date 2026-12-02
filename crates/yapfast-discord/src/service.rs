@@ -757,6 +757,10 @@ enum Request {
     Favorites(String),
     /// A thread about to open, from its channel object, for the tracker to
     /// know and list: in place of the channel on screen, or beside it.
+    OpenPrivate {
+        channel: Value,
+        done: oneshot::Sender<()>,
+    },
     OpenThread {
         guild: String,
         id: String,
@@ -4427,6 +4431,27 @@ impl Discord {
             .await
             .map_err(|_| anyhow!("Discord didn't answer the search."))?
             .map_err(|_| anyhow!("Discord disconnected during the search."))
+    }
+
+    /// Looks up an existing DM by channel ID, including DMs absent from READY.
+    pub async fn open_private(&self, id: &str) -> Result<()> {
+        let channel = tokio::time::timeout(SEARCH_TIMEOUT, self.api.channel(id))
+            .await
+            .context("Discord took too long to open this DM.")??;
+        let private = ready::private_channel(&channel)
+            .filter(|private| private.id == id && !private.request)
+            .context("Discord did not return this private conversation")?;
+        if private.spam {
+            bail!("This conversation is marked as spam.");
+        }
+        let (done, published) = oneshot::channel();
+        self.requests
+            .send(Request::OpenPrivate { channel, done })
+            .map_err(|_| anyhow!("Discord disconnected while opening the DM."))?;
+        tokio::time::timeout(SEARCH_TIMEOUT, published)
+            .await
+            .context("Discord took too long to open this DM.")?
+            .context("Discord disconnected while opening the DM.")
     }
 
     /// Opens the DM with `user`, or finds the one already open; returns its channel

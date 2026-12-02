@@ -266,6 +266,7 @@ pub(super) async fn with_previews(
     previews: &SharedPreviews,
     messages: &[Message],
     found: &mut [ChatMessage],
+    download: bool,
 ) {
     use futures_util::StreamExt;
     let mut wanted = Vec::new();
@@ -296,7 +297,11 @@ pub(super) async fn with_previews(
             if let Some(picture) = cached(&url) {
                 return (at, index, Some(picture));
             }
-            let picture = preview(discord, &url).await;
+            let picture = if download {
+                preview(discord, &url).await
+            } else {
+                None
+            };
             if let Some(picture) = &picture {
                 previews
                     .lock()
@@ -310,7 +315,7 @@ pub(super) async fn with_previews(
         .await;
     for (at, index, picture) in came {
         let attachment = &mut found[at].attachments[index];
-        attachment.preview_failed = picture.is_none();
+        attachment.preview_failed = download && picture.is_none();
         attachment.preview = picture;
     }
 }

@@ -1,3 +1,11 @@
+# DragCord 1.0.4
+
+- The Discord gateway resumes through its original address when the preferred address is unavailable. Delayed heartbeats no longer try to catch up in bursts.
+- Jump opens existing private conversations missing from the sidebar and ignores repeated clicks during loading.
+- All DMs shows results using cached media previews without downloading new previews first.
+- Go Live encodes outgoing frames before the local preview. Voice-status updates avoid cloning unchanged lists, and DeepFilterNet mixes attenuation in one pass.
+- The voice-channel switch prompt can be suppressed after confirmation. The option is reversible in Voice & Video.
+
 # DragCord 1.0.3
 
 - All DMs starts without an offset and follows Discord's search cursor for later pages. The result pane shows actionable search errors.

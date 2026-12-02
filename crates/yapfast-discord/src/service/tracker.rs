@@ -1378,7 +1378,7 @@ impl Tracker {
 
     /// Adds a DM or group DM from a channel object, learning the users it
     /// carries.
-    fn put_private(&mut self, channel: &Value) {
+    pub(super) fn put_private(&mut self, channel: &Value) {
         let Some(mut private) = ready::private_channel(channel) else {
             return;
         };

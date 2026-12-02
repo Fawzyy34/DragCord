@@ -80,6 +80,7 @@ pub enum Event {
     Device(Drop, usize),
     Refresh,
     Balanced,
+    ConfirmVoiceSwitch(bool),
     TestCamera,
     MicTest,
     Volume(bool, u32, bool),
@@ -268,6 +269,11 @@ impl Settings {
             Event::UnmuteOnJoin(on) => {
                 cx.layout.unmute_on_join = Some(on);
                 crate::layout::store(&root, "unmute_on_join", on);
+            }
+            Event::ConfirmVoiceSwitch(confirm) => {
+                cx.layout.skip_voice_switch_confirmation = !confirm;
+                cx.client.app.skip_voice_switch_confirmation = !confirm;
+                crate::layout::store(&root, "skip_voice_switch_confirmation", !confirm);
             }
             Event::Balanced => {
                 let defaults = crate::layout::Voice::default();
@@ -575,6 +581,18 @@ impl<'a> Page<'a> {
             )
             .small(),
         ));
+        let confirm_switch = !self.cx.layout.skip_voice_switch_confirmation;
+        parts.push(
+            switch(
+                self.tr(
+                    "Confirm before switching voice channels",
+                    "Confirmer le changement de salon vocal",
+                ),
+                confirm_switch,
+                Some(voice_message(Event::ConfirmVoiceSwitch(!confirm_switch))),
+            )
+            .view(self.cx.look),
+        );
         let unmute = self.cx.layout.unmute_on_join.unwrap_or(true);
         parts.push(
             switch(

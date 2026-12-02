@@ -449,6 +449,13 @@ impl Session<'_> {
                     .update_voice_state(server(&guild), Some(&channel), mute, deaf, video)
                     .await
             }
+            Request::OpenPrivate { channel, done } => {
+                self.tracker.put_private(&channel);
+                self.publisher
+                    .publish(&mut self.tracker, &self.shared.lists);
+                let _ = done.send(());
+                Ok(())
+            }
             // It opens once it lists, so it lists as on screen already.
             Request::OpenThread {
                 guild,

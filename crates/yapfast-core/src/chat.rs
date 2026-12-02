@@ -3352,6 +3352,8 @@ pub enum DiscordCommand {
         offset: u32,
         cursor: Option<serde_json::Value>,
     },
+    /// Look up a private conversation missing from the sidebar.
+    OpenPrivate(String),
     /// Make a Discord group DM with these users, or with `room`, add them to
     /// that group; [`Event::GroupChanged`] follows.
     AddToGroup {
@@ -4775,6 +4777,11 @@ pub enum Event {
     },
     /// The DM [`Command::StartDm`] asked for, by room id, or why it couldn't start.
     DmStarted(Result<String, String>),
+    /// Whether an existing private channel was added to the DM list.
+    PrivateOpened {
+        room: String,
+        result: Result<(), String>,
+    },
     /// Whether [`DiscordCommand::OpenThread`] learned of the thread, which
     /// lists once the next snapshot comes, or why not.
     ThreadOpened {

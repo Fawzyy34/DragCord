@@ -35,6 +35,7 @@ pub use yapfast_core::layout_file::LAYOUT;
 #[derive(Default, serde::Deserialize)]
 #[serde(default)]
 pub struct Layout {
+    pub skip_voice_switch_confirmation: bool,
     /// The version whose settings this person counts as having met, and
     /// the NEW settings they have looked at; see `yapfast_core::new_tags`.
     pub first_version: Option<String>,
@@ -813,6 +814,7 @@ impl Layout {
     /// server's last channel, the reactions' counts, the stickers sent and
     /// kept.
     pub fn remember(&self, app: &mut Application) {
+        app.skip_voice_switch_confirmation = self.skip_voice_switch_confirmation;
         app.remember_channels(self.channels.clone());
         app.remember_reaction_uses(self.reactions.clone());
         app.remember_sticker_favorites(

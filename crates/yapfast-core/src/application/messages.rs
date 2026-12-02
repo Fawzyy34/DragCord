@@ -780,6 +780,19 @@ impl Application {
 
     /// Opens a room, unless it's open, and brings its message into view.
     pub(super) fn jump_in_room(&mut self, room: String, item: String) -> Vec<Effect> {
+        if (self.focusing
+            && self.state.selected.as_ref() == Some(&room)
+            && self
+                .seeking
+                .as_ref()
+                .is_some_and(|seeking| seeking.item == item))
+            || self
+                .pending_jump
+                .as_ref()
+                .is_some_and(|(target, message)| *target == room && *message == item)
+        {
+            return vec![];
+        }
         let mut effects = vec![];
         // A voice channel's message shows in its chat.
         if self.state.selected.as_ref() != Some(&room) || !self.state.shows_text() {

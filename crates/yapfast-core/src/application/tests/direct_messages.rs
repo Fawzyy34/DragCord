@@ -792,6 +792,32 @@ fn a_dms_pins_load_when_shown_and_close_with_the_conversation() {
 
 #[test]
 #[cfg(feature = "discord")]
+fn jump_opens_an_unlisted_dm_and_waits_for_its_message() {
+    let mut app = discord_dms(vec![]);
+    let room = "discord:@me:999";
+    let jump = || Action::JumpInRoom {
+        room: room.into(),
+        item: "d:42".into(),
+    };
+    assert!(matches!(app.dispatch(jump()).as_slice(),
+        [Effect::Backend(Command::Discord(DiscordCommand::OpenPrivate(id)))] if id == room));
+    assert!(app.dispatch(jump()).is_empty());
+    let mut rooms = owned(&app.state.rooms);
+    let mut dm = rooms.iter().find(|room| room.direct).unwrap().clone();
+    dm.id = room.into();
+    rooms.push(dm);
+    let effects = app.apply(Event::Rooms(RoomIndex {
+        rooms,
+        servers: owned(&app.state.servers),
+    }));
+    assert_eq!(app.state.selected.as_deref(), Some(room));
+    assert!(effects.iter().any(|effect|
+        matches!(effect, Effect::Backend(Command::Around { room: target, item }) if target == room && item == "d:42")
+    ));
+}
+
+#[test]
+#[cfg(feature = "discord")]
 fn private_search_uses_account_scope_and_ignores_local_responses() {
     let mut app = discord_dms(vec![]);
     let dm = "discord:@me:30";

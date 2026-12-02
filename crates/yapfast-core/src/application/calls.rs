@@ -9,21 +9,24 @@ use crate::sounds::Sound;
 /// and nor do those a DM call is still ringing, until they answer.
 pub(super) fn call_sounds(before: &voice::State, after: &voice::State) -> Vec<Effect> {
     let here = |state: &voice::State| matches!(state.phase, Phase::Connected | Phase::Reconnecting);
-    let others = |state: &voice::State| -> HashSet<String> {
+    fn others(state: &voice::State) -> impl Iterator<Item = &str> {
         state
             .participants
             .iter()
             .filter(|person| !person.local && person.connected)
-            .map(|person| person.id.clone())
-            .collect()
-    };
+            .map(|person| person.id.as_str())
+    }
     let sound =
         if after.phase == Phase::Connected && (!here(before) || before.room != after.room) {
             Some(Sound::Join)
         } else if here(before) && !here(after) {
             Some(Sound::Leave)
-        } else if before.phase == Phase::Connected && after.phase == Phase::Connected {
-            let (before, after) = (others(before), others(after));
+        } else if before.phase == Phase::Connected
+            && after.phase == Phase::Connected
+            && !others(before).eq(others(after))
+        {
+            let before: HashSet<_> = others(before).collect();
+            let after: HashSet<_> = others(after).collect();
             if !after.is_subset(&before) {
                 Some(Sound::Join)
             } else if !before.is_subset(&after) {
@@ -50,15 +53,18 @@ fn stream_sound(before: &voice::State, after: &voice::State) -> Option<Sound> {
     {
         return None;
     }
-    fn streaming(state: &voice::State) -> HashSet<&str> {
+    fn streaming(state: &voice::State) -> impl Iterator<Item = &str> {
         state
             .participants
             .iter()
             .filter(|person| !person.local && person.connected && person.streaming)
             .map(|person| person.id.as_str())
-            .collect()
     }
-    let (before, after) = (streaming(before), streaming(after));
+    if streaming(before).eq(streaming(after)) {
+        return None;
+    }
+    let before: HashSet<_> = streaming(before).collect();
+    let after: HashSet<_> = streaming(after).collect();
     if !after.is_subset(&before) {
         Some(Sound::StreamStart)
     } else if !before.is_subset(&after) {
@@ -78,40 +84,39 @@ fn viewer_sound(before: &voice::State, after: &voice::State) -> Option<Sound> {
         .map(|person| person.id.as_str());
     // Each viewer by the stream they watch: this account's, as none, or the
     // streamer's id.
-    let viewers = |state: &voice::State| -> HashSet<(Option<String>, String)> {
+    fn viewers(state: &voice::State) -> impl Iterator<Item = (Option<&str>, &str)> {
         let mine = state
             .sharing
             .iter()
-            .flat_map(|sharing| sharing.viewers.iter().map(|viewer| (None, viewer)));
+            .flat_map(|sharing| sharing.viewers.iter().map(|viewer| (None, viewer.as_str())));
         let watched = state.watching.iter().flat_map(|watching| {
             watching
                 .viewers
                 .iter()
-                .map(|viewer| (Some(watching.user.clone()), viewer))
+                .map(|viewer| (Some(watching.user.as_str()), viewer.as_str()))
         });
         mine.chain(watched)
-            .filter(|(_, viewer)| Some(viewer.as_str()) != me)
-            .map(|(stream, viewer)| (stream, viewer.clone()))
-            .collect()
+    }
+    if viewers(before).eq(viewers(after)) {
+        return None;
+    }
+    let lasts = |stream: Option<&str>, state: &voice::State| match stream {
+        None => state.sharing.is_some(),
+        Some(user) => state.watching.iter().any(|watching| watching.user == user),
     };
-    let streams = |state: &voice::State| -> HashSet<Option<String>> {
-        let mine = state.sharing.as_ref().map(|_| None);
-        let watched = state
-            .watching
-            .iter()
-            .map(|watching| Some(watching.user.clone()));
-        mine.into_iter().chain(watched).collect()
-    };
-    let lasting = streams(before);
-    let lasting: HashSet<_> = lasting.intersection(&streams(after)).cloned().collect();
-    let (before, after) = (viewers(before), viewers(after));
-    let changed = |from: &HashSet<(Option<String>, String)>, to: &HashSet<_>| {
+    let before_viewers: HashSet<_> = viewers(before)
+        .filter(|(_, viewer)| Some(*viewer) != me)
+        .collect();
+    let after_viewers: HashSet<_> = viewers(after)
+        .filter(|(_, viewer)| Some(*viewer) != me)
+        .collect();
+    let changed = |from: &HashSet<(Option<&str>, &str)>, to: &HashSet<_>| {
         from.difference(to)
-            .any(|(stream, _)| lasting.contains(stream))
+            .any(|(stream, _)| lasts(*stream, before) && lasts(*stream, after))
     };
-    if changed(&after, &before) {
+    if changed(&after_viewers, &before_viewers) {
         Some(Sound::ViewerJoin)
-    } else if changed(&before, &after) {
+    } else if changed(&before_viewers, &after_viewers) {
         Some(Sound::ViewerLeave)
     } else {
         None
@@ -125,6 +130,9 @@ impl Application {
         }
         if self.state.voice.active() {
             if self.state.voice.room.as_ref() != Some(&id) {
+                if self.skip_voice_switch_confirmation {
+                    return self.switch_call_to(id);
+                }
                 self.state.switch_voice = Some(id);
             }
             vec![]
@@ -188,6 +196,10 @@ impl Application {
             self.state.pending_watch = None;
             return vec![];
         }
+        self.switch_call_to(id)
+    }
+
+    fn switch_call_to(&mut self, id: String) -> Vec<Effect> {
         // Leaving the call it's in keeps the stream it switches to watch.
         let watch = self.state.pending_watch.take();
         let mut effects = if self.state.voice.active() {
@@ -230,8 +242,12 @@ impl Application {
             self.state.pending_watch = Some((room, user));
             effects.extend(self.watch_when_connected());
         } else if self.state.can_join_voice(&room) {
-            self.state.switch_voice = Some(room.clone());
-            self.state.pending_watch = Some((room, user));
+            self.state.pending_watch = Some((room.clone(), user));
+            if self.state.voice.active() && self.skip_voice_switch_confirmation {
+                effects.extend(self.switch_call_to(room));
+            } else {
+                self.state.switch_voice = Some(room);
+            }
         }
         effects
     }

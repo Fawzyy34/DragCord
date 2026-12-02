@@ -810,8 +810,14 @@ impl DfTract {
 
             // Limit noise attenuation by mixing back some of the noisy signal
             if let Some(lim) = self.atten_lim {
-                spec_enh.map_inplace(|x| *x *= 1. - lim);
-                spec_enh.scaled_add(lim.into(), &spec_noisy);
+                let wet = 1. - lim;
+                ndarray::Zip::from(&mut spec_enh)
+                    .and(&spec_noisy)
+                    .for_each(|out, &dry| {
+                        // Same complex products and addition as the separate passes.
+                        *out *= wet;
+                        *out += num_complex::Complex32::from(lim) * dry;
+                    });
             }
 
             // Synthesis takes its input as scratch; the enhanced spectrum

@@ -706,7 +706,7 @@ pub(super) fn command(
                         room: room.clone(),
                         result: Ok(found.clone()),
                     });
-                    with_previews(&discord, &previews, &pins, &mut found).await;
+                    with_previews(&discord, &previews, &pins, &mut found, true).await;
                     let _ = events.send(Event::Pins {
                         room,
                         result: Ok(found),
@@ -1039,7 +1039,14 @@ pub(super) fn command(
                                 .iter_mut()
                                 .map(|hit| std::mem::take(&mut hit.message))
                                 .collect();
-                            with_previews(&discord, &previews, &page.messages, &mut found).await;
+                            with_previews(
+                                &discord,
+                                &previews,
+                                &page.messages,
+                                &mut found,
+                                !all_dms,
+                            )
+                            .await;
                             for (hit, message) in hits.iter_mut().zip(found) {
                                 hit.message = message;
                             }
@@ -1547,6 +1554,30 @@ pub(super) fn command(
                         .err()
                         .unwrap_or("That isn't an authorization link.")
                         .into()),
+                });
+            }
+        }
+        return None;
+    }
+    if let Command::Discord(DiscordCommand::OpenPrivate(room)) = command {
+        let place = discord::parse_room(&room)
+            .filter(|(guild, _)| *guild == discord::DM_GUILD)
+            .map(|(_, channel)| channel.to_owned());
+        match (discord, place) {
+            (Ok(discord), Some(channel)) => {
+                let (discord, events) = (discord.clone(), events.clone());
+                tokio::spawn(async move {
+                    let result = discord
+                        .open_private(&channel)
+                        .await
+                        .map_err(|error| format!("Couldn't open the DM: {error}"));
+                    let _ = events.send(Event::PrivateOpened { room, result });
+                });
+            }
+            (discord, _) => {
+                let _ = events.send(Event::PrivateOpened {
+                    room,
+                    result: Err(discord.err().unwrap_or(NOT_DISCORD).into()),
                 });
             }
         }

@@ -8,7 +8,7 @@ use std::time::Duration;
 use iced::{
     Alignment, Border, Color, Element, Length, Padding,
     advanced::{Shell, renderer},
-    widget::{Space, column, container, opaque, row, text},
+    widget::{Space, button, column, container, opaque, row, text},
     window,
 };
 use yapfast_core::chat::ChatRoom;
@@ -274,6 +274,24 @@ fn switch_prompt(app: &App) -> Option<(String, bool)> {
 /// Switching voice channels asks first; Escape cancels and Enter confirms.
 pub fn switch_view(app: &App) -> Option<Element<'_, Message>> {
     let (prompt, joins) = switch_prompt(app)?;
+    let skip = (!joins).then(|| {
+        let label = if app.layout.prefs.french_settings {
+            "Ne plus me demander"
+        } else {
+            "Don't ask again"
+        };
+        button(
+            row![
+                app.look().checkbox(app.call.skip_switch_question, false),
+                text(label).size(14).color(app.theme.secondary)
+            ]
+            .spacing(8)
+            .align_y(Alignment::Center),
+        )
+        .padding(0)
+        .on_press(Message::Call(Event::ToggleSkipSwitchQuestion))
+        .style(|_, _| button::Style::default())
+    });
     let theme = &app.theme;
     let soft = theme.accent_soft;
     let badge = container(app.look().glyph(Icon::Volume, 20, theme.accent))
@@ -297,6 +315,7 @@ pub fn switch_view(app: &App) -> Option<Element<'_, Message>> {
             .width(Length::Fill),
         ]
         .spacing(14),
+        column(skip.into_iter().map(Element::from)),
         row![
             Space::new().width(Length::Fill),
             Element::from(controls::action(

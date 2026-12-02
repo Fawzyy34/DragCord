@@ -24,8 +24,8 @@
 
 | Package | Use it when |
 | --- | --- |
-| [Installer](https://github.com/Fawzyy34/DragCord/releases/download/v1.0.3/DragCord-1.0.3-windows-x64-setup.exe) | You want a Start menu entry, an optional desktop shortcut and signed in-app updates. |
-| [Portable ZIP](https://github.com/Fawzyy34/DragCord/releases/download/v1.0.3/DragCord-1.0.3-windows-x64-portable.zip) | You want to extract and run it from a folder, with settings in an adjacent `data` directory. |
+| [Installer](https://github.com/Fawzyy34/DragCord/releases/download/v1.0.4/DragCord-1.0.4-windows-x64-setup.exe) | You want a Start menu entry, an optional desktop shortcut and signed in-app updates. |
+| [Portable ZIP](https://github.com/Fawzyy34/DragCord/releases/download/v1.0.4/DragCord-1.0.4-windows-x64-portable.zip) | You want to extract and run it from a folder, with settings in an adjacent `data` directory. |
 
 [SHA-256 checksums](https://github.com/Fawzyy34/DragCord/releases/latest/download/SHA256SUMS.txt) · [Signature](https://github.com/Fawzyy34/DragCord/releases/latest/download/SHA256SUMS.txt.minisig) · [Release notes](https://github.com/Fawzyy34/DragCord/releases/latest)
 

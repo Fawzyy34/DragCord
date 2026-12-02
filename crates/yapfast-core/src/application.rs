@@ -2859,6 +2859,7 @@ pub struct Application {
     dismissed_onboarding: HashSet<String>,
     /// A message to jump to once its conversation (`pending_open`) is listed.
     pending_jump: Option<(String, String)>,
+    pub skip_voice_switch_confirmation: bool,
     /// A thread to show beside the selected channel once it's listed.
     pending_aside: Option<String>,
     /// A thread just started, whose first message, its draft, goes once
@@ -5036,7 +5037,9 @@ impl Application {
                     self.pending_open = Some(room);
                 }
             }
-            Event::ThreadOpened { room, result } => self.thread_opened(room, result),
+            Event::ThreadOpened { room, result } | Event::PrivateOpened { room, result } => {
+                self.thread_opened(room, result)
+            }
             Event::Pins { room, result } => self.pins_came(room, result),
             Event::Peeked { room, result } => self.peeked(room, result),
             Event::Unreads { room, result } => self.unreads_came(room, result),

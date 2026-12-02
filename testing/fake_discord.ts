@@ -433,6 +433,8 @@ const { values: args } = parseArgs({
     extra: { type: "string", default: "56" },
     servers: { type: "string", default: "1" },
     dms: { type: "string", default: "0" },
+    "hide-bob-dm": { type: "boolean" },
+    "no-resume-host": { type: "boolean" },
     images: { type: "string", default: "0" },
     channels: { type: "string", default: "0" },
     authors: { type: "string", default: "0" },
@@ -3047,7 +3049,8 @@ function ready(ws: Socket) {
       partial: false,
       version: 1,
     },
-    private_channels: [...privates].map(([id, channel]) => wirePrivate(id, channel, "ids")),
+    private_channels: [...privates].filter(([id]) => !args["hide-bob-dm"] || id !== DM_BOB)
+      .map(([id, channel]) => wirePrivate(id, channel, "ids")),
     relationships: [...relationships].map(([id, type]) => wireRelationship(id, type)),
     connected_accounts: [],
     guild_join_requests: [],
@@ -3064,7 +3067,7 @@ function ready(ws: Socket) {
     ],
     session_id: ws.data.session,
     session_type: "normal",
-    resume_gateway_url: `${ws.data.origin.replace(/^http/, "ws")}`,
+    resume_gateway_url: args["no-resume-host"] ? undefined : `${ws.data.origin.replace(/^http/, "ws")}`,
     auth_session_id_hash: "fake",
     country_code: "US",
     analytics_token: "fake",
@@ -7633,6 +7636,9 @@ async function api(req: Request, path: string, origin: string): Promise<Response
       if (JSON.stringify(after) !== JSON.stringify(before)) dispatch("CHANNEL_UPDATE", after);
     }
     return empty();
+  }
+  if (method === "GET" && (m = path.match(/^\/channels\/(\d+)$/)) && privates.has(m[1]!)) {
+    return json(wirePrivate(m[1]!, privates.get(m[1]!)!, "objects"));
   }
   if (method === "GET" && (m = path.match(/^\/channels\/(\d+)$/)) && threads.has(m[1]!)) {
     return json(wireThread(threads.get(m[1]!)!));

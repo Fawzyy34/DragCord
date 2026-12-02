@@ -503,6 +503,24 @@ impl Application {
     /// a voice channel's chat rather than its call.
     pub(super) fn open(&mut self, id: String, chat: bool) -> Vec<Effect> {
         let Some(room) = self.state.rooms.iter().find(|room| room.id == id) else {
+            if discord::parse_room(&id).is_some_and(|(guild, _)| guild == discord::DM_GUILD)
+                && !self.state.preview
+            {
+                if !self.state.discord_online {
+                    self.state.notice = Some(
+                        "Discord is reconnecting. Try opening the DM again when it connects."
+                            .into(),
+                    );
+                    return vec![];
+                }
+                if self.pending_open.as_ref() == Some(&id) {
+                    return vec![];
+                }
+                self.pending_open = Some(id.clone());
+                return vec![Effect::Backend(Command::Discord(
+                    DiscordCommand::OpenPrivate(id),
+                ))];
+            }
             return self.open_thread(id, false);
         };
         let navigation = if room.direct {
