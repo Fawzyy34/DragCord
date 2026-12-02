@@ -166,9 +166,13 @@ async fn run(
     stats: Arc<CallStats>,
     connected: Arc<Connected>,
     mut orders: mpsc::UnboundedReceiver<Order>,
-    ready: oneshot::Sender<Result<()>>,
+    mut ready: oneshot::Sender<Result<()>>,
 ) {
-    let mut connection = match Connection::open(&identity, codecs(), &[], true).await {
+    let first = tokio::select! {
+        () = ready.closed() => return,
+        connection = Connection::open(&identity, codecs(), &[], true) => connection,
+    };
+    let mut connection = match first {
         Ok(connection) => {
             let _ = ready.send(Ok(()));
             connection
@@ -220,7 +224,15 @@ async fn run(
             }
             Ended::Moved(to, reply) => {
                 let _ = connection.ws.close(None).await;
-                match Connection::open(&to, codecs(), &[], true).await {
+                let opened = tokio::select! {
+                    biased;
+                    order = media.wait_for_order(connection.video, &mut orders) => {
+                        interrupted = Some(order);
+                        continue 'call;
+                    }
+                    opened = Connection::open(&to, codecs(), &[], true) => opened,
+                };
+                match opened {
                     Ok(moved) => {
                         connection = moved;
                         identity = to;

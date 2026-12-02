@@ -178,14 +178,11 @@ impl Application {
         }
         // What's on screen stays, as in Discord's client: the call shows in
         // the voice dock, and the DM opens from there or from its row.
-        let mut effects = vec![];
         if self.state.voice.room.as_ref() != Some(&id) || !self.state.voice.active() {
-            if self.state.voice.active() {
-                effects.extend(self.voice_command(voice::Command::Leave));
-            }
-            effects.extend(self.voice_command(voice::Command::Join(id)));
+            self.switch_call_to(id)
+        } else {
+            vec![]
         }
-        effects
     }
 
     pub(super) fn confirm_voice_switch(&mut self) -> Vec<Effect> {
@@ -200,14 +197,32 @@ impl Application {
     }
 
     fn switch_call_to(&mut self, id: String) -> Vec<Effect> {
-        // Leaving the call it's in keeps the stream it switches to watch.
-        let watch = self.state.pending_watch.take();
-        let mut effects = if self.state.voice.active() {
-            self.voice_command(voice::Command::Leave)
+        self.state.switch_voice = None;
+        self.state.pending_watch = self
+            .state
+            .pending_watch
+            .take()
+            .filter(|(room, _)| room == &id);
+        self.state.pending_camera = self.state.pending_camera.take().filter(|room| room == &id);
+        // The Discord worker replaces its target directly, even while joining.
+        let direct = !self.state.preview
+            && Network::of(&id) == Network::Discord
+            && self
+                .state
+                .voice
+                .room
+                .as_deref()
+                .is_some_and(|room| Network::of(room) == Network::Discord);
+        let mut effects = if self.state.voice.active() && !direct {
+            let watch = self.state.pending_watch.take();
+            let camera = self.state.pending_camera.take();
+            let effects = self.voice_command(voice::Command::Leave);
+            self.state.pending_watch = watch;
+            self.state.pending_camera = camera;
+            effects
         } else {
             vec![]
         };
-        self.state.pending_watch = watch;
         effects.extend(self.voice_command(voice::Command::Join(id)));
         effects.extend(self.watch_when_connected());
         effects

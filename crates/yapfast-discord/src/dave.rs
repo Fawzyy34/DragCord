@@ -74,7 +74,7 @@ impl Dave {
     /// out as they are, as Discord's clients send audio, and receivers pass them
     /// through during the transition. None when a ready group couldn't
     /// encrypt it: the frame is dropped rather than sent in the clear.
-    pub fn encrypt(&mut self, codec: rtp::Codec, frame: &[u8]) -> Option<Vec<u8>> {
+    pub fn encrypt<'a>(&mut self, codec: rtp::Codec, frame: &'a [u8]) -> Option<Cow<'a, [u8]>> {
         let codec = match codec {
             rtp::Codec::Vp8 => Codec::VP8,
             rtp::Codec::H264 => Codec::H264,
@@ -86,14 +86,14 @@ impl Dave {
             && session.is_ready()
         {
             return match session.encrypt(MediaType::VIDEO, codec, frame) {
-                Ok(encrypted) => Some(encrypted.into_owned()),
+                Ok(encrypted) => Some(encrypted),
                 Err(error) => {
                     tracing::warn!(?error, "could not end-to-end encrypt a frame");
                     None
                 }
             };
         }
-        Some(frame.to_vec())
+        Some(Cow::Borrowed(frame))
     }
 
     /// End-to-end encrypts an Opus frame once the group is ready, as
@@ -514,7 +514,7 @@ mod tests {
         let mut dave = Dave::new(1, 2);
         assert!(dave.start(0).is_empty());
         assert_eq!(
-            dave.encrypt(rtp::Codec::Vp8, b"vp8").unwrap(),
+            dave.encrypt(rtp::Codec::Vp8, b"vp8").unwrap().as_ref(),
             b"vp8",
             "transport encryption only"
         );
@@ -526,7 +526,10 @@ mod tests {
             [Out::Binary(Event::DaveMlsKeyPackage(_))]
         ));
         // No group yet, so frames still pass, and encrypted ones wait.
-        assert_eq!(dave.encrypt(rtp::Codec::Vp8, b"vp8").unwrap(), b"vp8");
+        assert!(matches!(
+            dave.encrypt(rtp::Codec::Vp8, b"vp8"),
+            Some(Cow::Borrowed(b"vp8"))
+        ));
         assert_eq!(dave.decrypt(2, b"plain".to_vec()), Some(b"plain".to_vec()));
         assert_eq!(dave.decrypt(2, marked), None);
     }

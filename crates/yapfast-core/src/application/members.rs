@@ -418,6 +418,125 @@ impl Application {
         }
     }
 
+    pub fn can_add_member_roles(&self, place: &str, user: &str) -> bool {
+        #[cfg(feature = "discord")]
+        if self.state.discord_online
+            && let Some((server, _, me)) = self.discord_place(place)
+            && self.may_in_server(place, Permission::ManageRoles)
+        {
+            let held = self.member_roles(place, user);
+            return server
+                .role_names
+                .keys()
+                .any(|id| !held.contains(id) && server.may_grant(me, &server.marks.roles, id));
+        }
+        let _ = (place, user);
+        false
+    }
+
+    pub(super) fn toggle_person_role(&mut self, role: String) -> Vec<Effect> {
+        if let Some(dialog) = &self.state.person_dialog
+            && dialog.ask == PersonAsk::AddRoles
+            && !dialog.saving
+            && dialog
+                .server
+                .as_ref()
+                .is_some_and(|server| self.may_grant(server, &role))
+            && let Some(dialog) = &mut self.state.person_dialog
+        {
+            if let Some(index) = dialog
+                .roles_to_add
+                .iter()
+                .position(|chosen| *chosen == role)
+            {
+                dialog.roles_to_add.remove(index);
+            } else {
+                dialog.roles_to_add.push(role);
+            }
+        }
+        vec![]
+    }
+
+    pub(super) fn answer_member_roles(&mut self) -> Vec<Effect> {
+        let Some(dialog) = &self.state.person_dialog else {
+            return vec![];
+        };
+        let Some(server) = dialog.server.as_ref() else {
+            return vec![];
+        };
+        if dialog.saving || dialog.roles_to_add.is_empty() {
+            return vec![];
+        }
+        let allowed = self.state.discord_online
+            && dialog
+                .roles_to_add
+                .iter()
+                .all(|role| self.may_grant(server, role));
+        let dialog = self.state.person_dialog.as_mut().expect("checked above");
+        if !allowed {
+            dialog.error = Some(
+                "These roles can no longer be added. Check your permissions and connection.".into(),
+            );
+            return vec![];
+        }
+        dialog.saving = true;
+        dialog.error = None;
+        vec![Effect::Backend(Command::Discord(DiscordCommand::Member {
+            server: dialog.server.clone().expect("checked above"),
+            user: dialog.user.clone(),
+            change: MemberChange::AddRoles(dialog.roles_to_add.clone()),
+        }))]
+    }
+
+    pub(super) fn profile_roles_added(
+        &mut self,
+        server: &str,
+        user: &str,
+        added: &[String],
+        error: Option<String>,
+    ) {
+        let mut show_in_profile = false;
+        if !added.is_empty()
+            && self.state.profile.as_ref().is_some_and(|view| {
+                view.profile.id == user && view.role_server.as_deref() == Some(server)
+            })
+        {
+            let new_roles = self
+                .server_roles(server)
+                .into_iter()
+                .filter(|role| added.contains(&role.id));
+            if let Some(view) = &mut self.state.profile {
+                let view = Arc::make_mut(view);
+                view.profile
+                    .roles
+                    .extend(new_roles.map(|role| chat::ProfileRole {
+                        name: role.name,
+                        color: role.color,
+                    }));
+                view.roles_added = added.len();
+                show_in_profile = true;
+            }
+        }
+        if let Some(dialog) = &mut self.state.person_dialog
+            && dialog.ask == PersonAsk::AddRoles
+            && dialog.server.as_deref() == Some(server)
+            && dialog.user == user
+        {
+            if let Some(error) = error {
+                dialog.roles_to_add.retain(|role| !added.contains(role));
+                dialog.error = Some(error);
+                dialog.saving = false;
+                return;
+            }
+            self.state.person_dialog = None;
+        }
+        if let Some(error) = error {
+            self.state.notice = Some(error);
+        } else if !show_in_profile {
+            self.state.notice = Some("Roles added.".into());
+        }
+    }
+
     /// Puts `@Name ` in the open channel's draft, after what's there.
     pub(super) fn mention_person(&mut self, user: String) -> Vec<Effect> {
         let state = &self.state;
@@ -481,6 +600,7 @@ impl Application {
         {
             let allowed = match ask {
                 PersonAsk::ServerNickname => self.may_rename(&place, &user),
+                PersonAsk::AddRoles => self.can_add_member_roles(&place, &user),
                 PersonAsk::Timeout => {
                     self.may_moderate(&place, &user, Permission::Moderate)
                         && !self.is_admin(&place, &user)
@@ -515,6 +635,12 @@ impl Application {
                 PersonAsk::ServerNickname => nickname.unwrap_or_default(),
                 _ => String::new(),
             };
+            if ask == PersonAsk::AddRoles
+                && let Some(view) = &mut self.state.profile
+                && view.profile.id == user
+            {
+                Arc::make_mut(view).roles_added = 0;
+            }
             self.state.person_dialog = Some(PersonDialog {
                 user,
                 name,
@@ -525,6 +651,7 @@ impl Application {
                 error: None,
                 server: Some(discord::server_id(&guild)),
                 choice: 0,
+                roles_to_add: Vec::new(),
             });
         }
         #[cfg(not(feature = "discord"))]

@@ -136,6 +136,77 @@ fn the_roles_submenu_ticks_held_roles_and_greys_those_out_of_reach() {
 }
 
 #[test]
+fn profile_roles_are_applied_only_after_confirmation() {
+    let mut app = staff();
+    let user = "4";
+    app.dispatch(Action::ShowProfile {
+        user: user.into(),
+        large: false,
+    });
+    assert_eq!(
+        app.state.profile.as_ref().unwrap().role_server.as_deref(),
+        Some(SERVER)
+    );
+
+    let open = || Action::AskMember {
+        place: SERVER.into(),
+        user: user.into(),
+        ask: PersonAsk::AddRoles,
+    };
+    assert!(app.dispatch(open()).is_empty());
+    assert!(app.dispatch(Action::AnswerPerson(String::new())).is_empty());
+    assert!(
+        app.dispatch(Action::TogglePersonRole("40".into()))
+            .is_empty()
+    );
+    assert!(
+        app.state
+            .person_dialog
+            .as_ref()
+            .unwrap()
+            .roles_to_add
+            .is_empty(),
+        "too high"
+    );
+    assert!(
+        app.dispatch(Action::TogglePersonRole("60".into()))
+            .is_empty()
+    );
+    app.dispatch(Action::ClosePersonDialog);
+    assert_eq!(app.state.profile.as_ref().unwrap().roles_added, 0);
+    app.dispatch(open());
+    app.dispatch(Action::TogglePersonRole("60".into()));
+
+    let effects = app.dispatch(Action::AnswerPerson(String::new()));
+    assert!(matches!(
+        effects.as_slice(),
+        [Effect::Backend(Command::Discord(DiscordCommand::Member {
+            server, user, change: MemberChange::AddRoles(roles),
+        }))] if server == SERVER && user == "4" && roles == &["60"]
+    ));
+    assert!(
+        app.dispatch(Action::AnswerPerson(String::new())).is_empty(),
+        "already sending"
+    );
+    app.apply(Event::RolesAdded {
+        server: SERVER.into(),
+        user: user.into(),
+        added: vec!["60".into()],
+        error: None,
+    });
+    assert!(app.state.person_dialog.is_none());
+    let profile = app.state.profile.as_ref().unwrap();
+    assert_eq!(profile.roles_added, 1);
+    assert!(
+        profile
+            .profile
+            .roles
+            .iter()
+            .any(|role| role.name == "Wardens")
+    );
+}
+
+#[test]
 fn roles_and_the_end_of_a_timeout_change_straight_from_the_menu() {
     let mut app = staff();
     let mut change = |user: &str, change| {

@@ -104,7 +104,9 @@ so audio can be changed without opening the portal again. The worker films the c
 capture module (`camera::Camera::open_at`), asking for the stream's
 resolution and frame rate rather than the call camera's 720p at 30, and
 copies each picture into one buffer it keeps for the next before the encoder
-takes it. Switching between a camera and a screen works as between two
+takes it. Capture also keeps its I420 resize buffer while dimensions stay
+the same, using WebRTC's box filter. When the capture thread stalls, it
+takes a fresh frame at the current slot and skips elapsed slots. Switching between a camera and a screen works as between two
 screens. `YAPFAST_CAMERA_TEST_PATTERN=1` lists a test pattern camera to share.
 
 Once Discord has started the stream, Yapfast unpauses it with op 22, as

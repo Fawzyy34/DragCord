@@ -377,7 +377,7 @@ pub(crate) async fn call(
     commands: &mut mpsc::UnboundedReceiver<Command>,
     snapshots: &watch::Sender<State>,
     remembered: Option<&Path>,
-) -> Result<()> {
+) -> Result<Option<String>> {
     ensure!(
         discord_audio::AVAILABLE,
         "Discord voice has no sound on this system yet."
@@ -418,7 +418,13 @@ pub(crate) async fn call(
             command = commands.recv() => match command {
                 None | Some(Command::Leave) => {
                     discord.leave(guild);
-                    return Ok(());
+                    return Ok(None);
+                }
+                Some(Command::Join(room)) if state.room.as_ref() != Some(&room) => {
+                    if !switching_in_guild(guild, Some(&room)) {
+                        discord.leave(guild);
+                    }
+                    return Ok(Some(room));
                 }
                 // Used once the call connects.
                 Some(Command::Microphone(id)) => state.microphone = Some(id),
@@ -454,13 +460,10 @@ pub(crate) async fn call(
                 // Joined on another client meanwhile, which has the call now.
                 Live::VoiceElsewhere { .. } => {
                     tracing::info!("joined voice on another client while the call connected");
-                    return Ok(());
+                    return Ok(None);
                 }
-                Live::VoiceChannel { guild: moved, channel: to } if moved == guild && to != channel => {
-                    channel = to;
-                    moved_to(state, &discord_states.borrow(), guild, &channel);
-                    snapshots.send_replace(state.clone());
-                }
+                // A delayed state from the last join does not retarget this
+                // handshake. An actual move comes with its own voice server.
                 // Someone moved this account while it connected, as a bot
                 // does from a channel that makes rooms. The connection under
                 // way would end in Discord's "session is no longer valid".
@@ -479,7 +482,7 @@ pub(crate) async fn call(
             },
             () = &mut takeover, if claimed_session.is_some() => {
                 tracing::info!("another client took voice while the call connected");
-                return Ok(());
+                return Ok(None);
             }
         }
     };
@@ -539,7 +542,9 @@ pub(crate) async fn call(
             .then(|| std::time::Instant::now() + JOIN_SOUND_WAIT)
     };
 
+    let mut switch_to = None;
     let result = async {
+        let mut moving = None;
         let mut speakers = Some(open_discord_speakers(state, &played, &hearing)?);
         Chosen::write(remembered, state);
         state.can_film = cfg!(any(target_os = "linux", windows));
@@ -590,6 +595,7 @@ pub(crate) async fn call(
         let mut ticks = tokio::time::interval(Duration::from_millis(150));
         ticks.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
         let mut volumes = crate::volume::changes();
+        let mut speaking = Vec::new();
         // A forced move and a takeover both mint another voice session. The
         // move's following voice server update confirms which happened.
         let mut claimed_session: Option<String> = None;
@@ -612,12 +618,13 @@ pub(crate) async fn call(
             }
             by_myself = idle_now;
             let talking = capture.as_ref().is_some_and(Capture::talking);
+            hearing.speaking(&mut speaking);
             let participants = discord_participants(
                 &discord_states.borrow(),
                 &channel,
                 &me,
                 state,
-                &hearing.speaking(),
+                &speaking,
                 talking,
                 filming.as_ref().map(|filming| &filming.feed),
                 &cameras,
@@ -689,7 +696,12 @@ pub(crate) async fn call(
                 command = commands.recv() => {
                     match command {
                         None | Some(Command::Leave) => break,
-                        Some(Command::Join(_)) => state.error = Some("Leave your current voice channel before joining another.".into()),
+                        Some(Command::Join(room)) => {
+                            if state.room.as_ref() != Some(&room) {
+                                switch_to = Some(room);
+                                break;
+                            }
+                        }
                         Some(Command::Mute(true)) => {
                             capture = None;
                             state.muted = true;
@@ -1155,16 +1167,10 @@ pub(crate) async fn call(
                         snapshots.send_replace(state.clone());
                         if next.endpoint != server.endpoint || next.token != server.token || next.session_id != server.session_id {
                             tracing::info!("Discord moved the call to another voice server");
-                            match tokio::time::timeout(MOVE_TIMEOUT, call.move_to(&next, &channel)).await {
-                                Ok(Ok(())) => {
-                                    server = next;
-                                }
-                                Ok(Err(error)) => {
-                                    tracing::warn!(error = format!("{error:#}"), "could not follow the call to its new voice server");
-                                    bail!("Discord moved the call to another voice server, and DragCord couldn't connect to it. Join again.");
-                                }
-                                Err(_) => bail!("Discord moved the call to another voice server, which took too long to answer. Join again."),
-                            }
+                            let connected = call.move_to(&next, &channel);
+                            moving = Some(Box::pin(async move {
+                                (next, tokio::time::timeout(MOVE_TIMEOUT, connected).await)
+                            }));
                         }
                         if claimed_session.as_deref() == Some(&moved_session) {
                             claimed_session = None;
@@ -1193,9 +1199,20 @@ pub(crate) async fn call(
                     }
                     _ => {}
                 },
+                (next, moved) = async { moving.as_mut().expect("a move is in progress").await }, if moving.is_some() => {
+                    moving = None;
+                    match moved {
+                        Ok(Ok(())) => server = next,
+                        Ok(Err(error)) => {
+                            tracing::warn!(error = format!("{error:#}"), "could not follow the call to its new voice server");
+                            bail!("Discord moved the call to another voice server, and DragCord couldn't connect to it. Join again.");
+                        }
+                        Err(_) => bail!("Discord moved the call to another voice server, which took too long to answer. Join again."),
+                    }
+                }
                 Some(reason) = endings.recv() => {
                     tracing::warn!(%reason, "Discord voice disconnected");
-                    if claimed_session.is_none() {
+                    if claimed_session.is_none() && moving.is_none() {
                         bail!("Discord voice disconnected. Join again to reconnect.");
                     }
                 }
@@ -1237,8 +1254,10 @@ pub(crate) async fn call(
     for stopped in watches.drain(..) {
         stopped.stop(discord, state);
     }
-    state.phase = Phase::Leaving;
-    snapshots.send_replace(state.clone());
+    if switch_to.is_none() {
+        state.phase = Phase::Leaving;
+        snapshots.send_replace(state.clone());
+    }
     drop(ringback);
     drop(capture);
     drop(opening);
@@ -1249,8 +1268,18 @@ pub(crate) async fn call(
     hearing.set_output(None);
     call.leave();
     discord.heard_in_call(guild, &channel, &[]);
-    discord.leave(guild);
-    result
+    if !switching_in_guild(guild, switch_to.as_deref()) {
+        discord.leave(guild);
+    }
+    result.map(|()| switch_to)
+}
+
+/// A channel switch within one server needs only the new voice state.
+fn switching_in_guild(guild: &str, room: Option<&str>) -> bool {
+    guild != PRIVATE
+        && room
+            .and_then(crate::discord::parse_room)
+            .is_some_and(|(next, _)| next == guild)
 }
 
 /// How long connecting to the voice server a call moved to may take.

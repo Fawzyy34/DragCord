@@ -16,6 +16,16 @@ struct yapfast_picture {
   int v_stride;
 };
 
+/* The screen encoder uses the same full-frame box filter as WebRTC's
+ * I420Buffer::Scale, into planes the capture already owns. */
+int yapfast_scale_i420(const struct yapfast_picture *picture, unsigned char *y, int y_stride,
+                       unsigned char *u, int u_stride, unsigned char *v, int v_stride,
+                       int width, int height) {
+  return I420Scale(picture->y, picture->y_stride, picture->u, picture->u_stride,
+                   picture->v, picture->v_stride, picture->width, picture->height,
+                   y, y_stride, u, u_stride, v, v_stride, width, height, kFilterBox);
+}
+
 /* Scales `picture` into `scratch`, an I420 buffer of `width` by `height`,
  * unless it's that size already, and converts it to RGBA in `rgba`, whose
  * rows are `stride` bytes apart. */

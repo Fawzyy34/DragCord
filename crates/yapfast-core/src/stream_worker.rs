@@ -1154,13 +1154,20 @@ fn watch(
     Ok(())
 }
 
-/// Sleeps until the next frame is due, or returns false once told to stop.
-fn next_frame(started: Instant, frame: u64, fps: u32, stop: &AtomicBool) -> bool {
-    let due = started + Duration::from_secs(frame) / fps;
-    if let Some(wait) = due.checked_duration_since(Instant::now()) {
+/// Sleeps until the next capture slot. A stalled worker takes one fresh
+/// picture when it wakes: elapsed slots cannot yield historical pictures.
+fn next_frame(started: Instant, frame: &mut u64, fps: u32, stop: &AtomicBool) -> bool {
+    let now = Instant::now();
+    *frame = next_capture_slot(*frame, now.duration_since(started), fps);
+    let due = started + Duration::from_secs(*frame) / fps;
+    if let Some(wait) = due.checked_duration_since(now) {
         std::thread::sleep(wait);
     }
     !stop.load(Ordering::Relaxed)
+}
+
+fn next_capture_slot(frame: u64, elapsed: Duration, fps: u32) -> u64 {
+    frame.max((elapsed.as_nanos() * u128::from(fps) / 1_000_000_000) as u64)
 }
 
 fn test_pattern(
@@ -1176,7 +1183,7 @@ fn test_pattern(
     let mut frame = 0u64;
     let mut rgba = vec![0; (width * height * 4) as usize];
     let mut picture = I420Buffer::new(width, height);
-    while next_frame(started, frame, sink.fps, stop) {
+    while next_frame(started, &mut frame, sink.fps, stop) {
         let shift = (frame * 4) as u32;
         for (index, pixel) in rgba.as_chunks_mut::<4>().0.iter_mut().enumerate() {
             let (x, y) = (index as u32 % width, index as u32 / width);
@@ -1269,7 +1276,7 @@ fn capture_screen(
     let started = Instant::now();
     let mut frame = 0u64;
     let mut reported = None;
-    while next_frame(started, frame, fps, stop) {
+    while next_frame(started, &mut frame, fps, stop) {
         run_glib();
         capture.capture_frame();
         if let Some(next) = &mut switching {
@@ -1383,7 +1390,7 @@ impl Capture {
             };
             Some(found.context("That screen or window is gone.")?)
         };
-        let mut kept = None;
+        let (mut kept, mut scaled) = (None, None);
         capturer.start_capture(source, move |result| {
             let mut seen = seen.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
             match result {
@@ -1391,12 +1398,11 @@ impl Capture {
                     let picture = capture_picture(&frame, &mut kept);
                     let (width, height) = (picture.width(), picture.height());
                     let size = fit(width, height, (max_width, max_height));
-                    let scaled = (size != (width, height))
-                        .then(|| picture.scale(size.0 as i32, size.1 as i32));
+                    let outgoing = scaled_picture(picture, &mut scaled, size);
                     let taken = {
                         let mut sink = into.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
                         sink.captured = Some((what, width, height));
-                        sink.frame(scaled.as_ref().unwrap_or(picture))
+                        sink.frame(outgoing)
                     };
                     match taken {
                         Ok(()) => seen.size = Some(size),
@@ -1427,29 +1433,22 @@ impl Capture {
             .fps;
         let captured = Arc::new(Mutex::new(Captured::default()));
         let (into, seen) = (sink.clone(), captured.clone());
-        let mut kept: Option<I420Buffer> = None;
+        let (mut kept, mut scaled) = (None, None);
         let camera = crate::camera::Camera::open_at(
             Some(id),
             (max_width, max_height, fps),
             Box::new(move |frame| {
                 let size = (frame.width, frame.height);
-                if kept
-                    .as_ref()
-                    .is_none_or(|picture| (picture.width(), picture.height()) != size)
-                {
-                    kept = Some(I420Buffer::new(frame.width, frame.height));
-                }
-                let picture = kept.as_mut().expect("made above");
+                let picture = capture_buffer(&mut kept, size);
                 copy_planes(frame, picture);
                 // The camera fits the stream already; an odd size, which
                 // codecs can't take, loses a row or a column.
                 let fitted = fit(size.0, size.1, (max_width, max_height));
-                let scaled =
-                    (fitted != size).then(|| picture.scale(fitted.0 as i32, fitted.1 as i32));
+                let outgoing = scaled_picture(picture, &mut scaled, fitted);
                 let taken = {
                     let mut sink = into.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
                     sink.captured = Some(("camera", size.0, size.1));
-                    sink.frame(scaled.as_ref().unwrap_or(picture))
+                    sink.frame(outgoing)
                 };
                 let mut seen = seen.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
                 match taken {
@@ -1520,13 +1519,7 @@ fn convert_desktop_pixels<'a>(
     (width, height): (u32, u32),
     kept: &'a mut Option<I420Buffer>,
 ) -> &'a mut I420Buffer {
-    if kept
-        .as_ref()
-        .is_none_or(|p| (p.width(), p.height()) != (width, height))
-    {
-        *kept = Some(I420Buffer::new(width, height));
-    }
-    let picture = kept.as_mut().expect("desktop frame buffer initialized");
+    let picture = capture_buffer(kept, (width, height));
     let (y_stride, u_stride, v_stride) = picture.strides();
     let (y, u, v) = picture.data_mut();
     // libyuv's ARGB is B, G, R, A in memory, as the capturer's frames are.
@@ -1543,6 +1536,63 @@ fn convert_desktop_pixels<'a>(
         height as i32,
     );
     picture
+}
+
+fn capture_buffer(kept: &mut Option<I420Buffer>, (width, height): (u32, u32)) -> &mut I420Buffer {
+    if kept
+        .as_ref()
+        .is_none_or(|p| (p.width(), p.height()) != (width, height))
+    {
+        *kept = Some(I420Buffer::new(width, height));
+    }
+    kept.as_mut().expect("capture buffer initialized")
+}
+
+unsafe extern "C" {
+    fn yapfast_scale_i420(
+        picture: *const crate::picture::RawPicture,
+        y: *mut u8,
+        y_stride: i32,
+        u: *mut u8,
+        u_stride: i32,
+        v: *mut u8,
+        v_stride: i32,
+        width: i32,
+        height: i32,
+    ) -> i32;
+}
+
+/// Resize only when needed, into the same allocation on the next frame.
+fn scaled_picture<'a>(
+    source: &'a I420Buffer,
+    kept: &'a mut Option<I420Buffer>,
+    size: (u32, u32),
+) -> &'a I420Buffer {
+    if size == (source.width(), source.height()) {
+        *kept = None;
+        return source;
+    }
+    let target = capture_buffer(kept, size);
+    let (ys, us, vs) = target.strides();
+    let (y, u, v) = target.data_mut();
+    let raw = i420(source).raw();
+    // SAFETY: both WebRTC buffers hold their full planes at these strides
+    // and the source and destination are distinct.
+    let result = unsafe {
+        yapfast_scale_i420(
+            &raw,
+            y.as_mut_ptr(),
+            ys as i32,
+            u.as_mut_ptr(),
+            us as i32,
+            v.as_mut_ptr(),
+            vs as i32,
+            size.0 as i32,
+            size.1 as i32,
+        )
+    };
+    assert_eq!(result, 0, "could not scale a valid I420 frame");
+    target
 }
 
 /// How long [`glance`] waits for a picture of a screen that isn't black,
@@ -2065,6 +2115,39 @@ impl Drop for Worker {
 mod tests {
     use super::*;
     use crate::voice::Resolution;
+
+    #[test]
+    fn capture_resizing_reuses_the_buffer_and_keeps_webrtcs_pixels() {
+        for (width, height, size) in [
+            (1920, 1080, (1280, 720)),
+            (1001, 565, (998, 564)),
+            (320, 240, (160, 120)),
+        ] {
+            let mut original = I420Buffer::new(width, height);
+            let mut scaled = None;
+            let (y, u, v) = original.data_mut();
+            for (plane, offset) in [(y, 19), (u, 135), (v, 224)] {
+                for (i, byte) in plane.iter_mut().enumerate() {
+                    *byte = (i.wrapping_mul(11).wrapping_add(offset) % 253) as u8;
+                }
+            }
+            let expected = original.scale(size.0 as i32, size.1 as i32);
+            let frame = scaled_picture(&original, &mut scaled, size);
+            assert_eq!(frame.data(), expected.data());
+            let allocation = frame.data().0.as_ptr();
+            let next = scaled_picture(&original, &mut scaled, size);
+            assert_eq!(next.data().0.as_ptr(), allocation);
+            assert_eq!(next.data(), expected.data());
+        }
+    }
+
+    #[test]
+    fn capture_does_not_make_up_missed_frames_after_a_stall() {
+        let late = Duration::from_millis(257);
+        assert_eq!(next_capture_slot(3, late, 60), 15);
+        assert_eq!(next_capture_slot(16, late, 60), 16);
+        assert_eq!(next_capture_slot(1, Duration::from_millis(6), 60), 1);
+    }
 
     #[test]
     fn shows_mobile_streams_upright_when_the_phone_turns() {

@@ -362,7 +362,11 @@ impl Application {
                 None => return vec![],
             },
             PersonAsk::Call | PersonAsk::Unfriend | PersonAsk::Block => Some(String::new()),
-            PersonAsk::ServerNickname | PersonAsk::Timeout | PersonAsk::Kick | PersonAsk::Ban => {
+            PersonAsk::ServerNickname
+            | PersonAsk::AddRoles
+            | PersonAsk::Timeout
+            | PersonAsk::Kick
+            | PersonAsk::Ban => {
                 return vec![];
             }
         };
@@ -376,6 +380,7 @@ impl Application {
             error: None,
             server: None,
             choice: 0,
+            roles_to_add: Vec::new(),
         });
         if ask == PersonAsk::Note {
             vec![Effect::Backend(Command::Discord(DiscordCommand::Note {
@@ -390,6 +395,14 @@ impl Application {
     /// nickname written, unfriending or blocking, or a member's change with
     /// its reason.
     pub(super) fn answer_person(&mut self, text: String) -> Vec<Effect> {
+        if self
+            .state
+            .person_dialog
+            .as_ref()
+            .is_some_and(|dialog| dialog.ask == PersonAsk::AddRoles)
+        {
+            return self.answer_member_roles();
+        }
         let Some(dialog) = self
             .state
             .person_dialog
@@ -402,6 +415,7 @@ impl Application {
         let location = dialog.location;
         let text = text.trim().to_owned();
         let command = match dialog.ask {
+            PersonAsk::AddRoles => return vec![],
             PersonAsk::Call => {
                 self.state.person_dialog = None;
                 return self.call_person(user);

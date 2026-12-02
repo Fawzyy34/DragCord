@@ -1,3 +1,10 @@
+# DragCord 1.0.5
+
+- A Discord voice channel can replace one that is still joining. Moving within a server sends a single voice-state update, and another move can interrupt an earlier media handshake.
+- Server profiles have an Add roles button when roles can be granted. A confirmation applies only selected additions and the profile shows which requests succeeded.
+- Go Live reuses its resize buffers and takes a fresh frame after a stall. Video outside the viewport skips drawing, and unencrypted video frames are borrowed for packetization.
+- The voice mixer copies a single full-size voice at unity gain directly, clears silent blocks in place and reuses the speaking-indicator buffer. Noise suppression and the audio pipeline's frame sizes and timing are preserved.
+
 # DragCord 1.0.4
 
 - The Discord gateway resumes through its original address when the preferred address is unavailable. Delayed heartbeats no longer try to catch up in bursts.

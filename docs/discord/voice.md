@@ -27,6 +27,11 @@ on Linux and WASAPI on Windows, and libwebrtc's processing module; see the
 davey's change for Go Live groups is described in
 `vendor/davey/README.yapfast.md`.
 
+A join can replace a pending Discord join. Switching within one guild
+sends the new channel directly and waits for that channel's own voice
+state, along with a voice-server update. While reconnecting after a move,
+the call can process another move or a leave.
+
 As Discord's client does, Yapfast fetches Discord's RTC probe addresses 1 to
 31 seconds after connecting and every 6 hours after, and measures UDP
 round-trip time in parallel when its ranking is missing, over an hour old,

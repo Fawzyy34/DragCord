@@ -289,14 +289,28 @@ pub(super) fn profile_body<'a>(
             .spacing(6),
         );
     }
-    if !profile.roles.is_empty() {
+    let role_server =
+        look.view.role_server.as_deref().filter(|server| {
+            !look.view.loading && ctx.app.can_add_member_roles(server, &profile.id)
+        });
+    let french = ctx.layout.prefs.french_settings;
+    if !profile.roles.is_empty() || role_server.is_some() {
         body = body.push(section_box(
             theme,
-            "Roles",
-            role_chips(ctx, shown, &inks),
+            if french { "Rôles" } else { "Roles" },
+            role_chips(ctx, shown, &inks, role_server),
             inks.ink,
             mode.full(),
         ));
+    }
+    if look.view.roles_added > 0 {
+        let message = match (french, look.view.roles_added) {
+            (true, 1) => "Rôle ajouté.".to_owned(),
+            (true, count) => format!("{count} rôles ajoutés."),
+            (false, 1) => "Role added.".to_owned(),
+            (false, count) => format!("{count} roles added."),
+        };
+        body = body.push(text(message).size(12).color(inks.ink2));
     }
     // The floating card shows them too, once Appearance says so.
     if (mode.large() || (mode == Mode::Card && ctx.layout.prefs.card_connections))
@@ -1349,7 +1363,12 @@ pub(super) fn member_since<'a>(
 }
 
 /// Their roles as chips: the role's colour in a dot, its name.
-fn role_chips<'a>(ctx: crate::ctx::Ctx<'a>, shown: &'a Shown, inks: &Inks) -> Element<'a, Message> {
+fn role_chips<'a>(
+    ctx: crate::ctx::Ctx<'a>,
+    shown: &'a Shown,
+    inks: &Inks,
+    role_server: Option<&str>,
+) -> Element<'a, Message> {
     let profile = shown.look.profile();
     let ink = inks.ink;
     let faint = ctx.look.theme.faint;
@@ -1381,6 +1400,25 @@ fn role_chips<'a>(ctx: crate::ctx::Ctx<'a>, shown: &'a Shown, inks: &Inks) -> El
                 border: crate::style::edge(faded(ink, 0.2), chip_radius),
                 ..Default::default()
             }),
+        );
+    }
+    if let Some(server) = role_server {
+        let label = if ctx.layout.prefs.french_settings {
+            "Ajouter des rôles"
+        } else {
+            "Add roles"
+        };
+        chips = chips.push(
+            ctx.look
+                .icon_button(
+                    Icon::Add,
+                    label,
+                    Message::Profile(Event::AddRoles {
+                        server: server.to_owned(),
+                        user: profile.id.clone(),
+                    }),
+                )
+                .size(24.0, 14),
         );
     }
     chips.wrap().vertical_spacing(4).into()

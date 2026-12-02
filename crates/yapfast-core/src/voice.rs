@@ -617,7 +617,15 @@ async fn worker(
     mut state: State,
     remembered: Option<PathBuf>,
 ) {
-    while let Some(command) = commands.recv().await {
+    let mut next = None;
+    loop {
+        let command = match next.take() {
+            Some(id) => Command::Join(id),
+            None => match commands.recv().await {
+                Some(command) => command,
+                None => break,
+            },
+        };
         match command {
             Command::Join(id) => {
                 state.error = None;
@@ -637,11 +645,17 @@ async fn worker(
                     remembered.as_deref(),
                 )
                 .await;
-                if let Err(error) = result {
-                    let ended = "Voice ended. Join again to reconnect.";
-                    state.error = Some(said(&error.to_string(), ended, ended));
+                match result {
+                    Ok(room) => next = room,
+                    Err(error) => {
+                        let ended = "Voice ended. Join again to reconnect.";
+                        state.error = Some(said(&error.to_string(), ended, ended));
+                    }
                 }
                 state.disconnected();
+                if next.is_some() {
+                    continue;
+                }
                 trim_after_call();
             }
             Command::Devices => match devices(&mut state) {
@@ -702,7 +716,7 @@ async fn join(
     commands: &mut mpsc::UnboundedReceiver<Command>,
     snapshots: &watch::Sender<State>,
     remembered: Option<&Path>,
-) -> Result<()> {
+) -> Result<Option<String>> {
     #[cfg(feature = "discord")]
     if crate::network::Network::of(&id) == crate::network::Network::Discord {
         let discord = calls.discord.borrow().clone();
@@ -718,7 +732,8 @@ async fn join(
     }
     #[cfg(feature = "matrix")]
     return crate::matrix_voice::call(&calls.session, id, state, commands, snapshots, remembered)
-        .await;
+        .await
+        .map(|()| None);
     #[cfg(not(feature = "matrix"))]
     Err(anyhow::anyhow!(
         "This build of DragCord has no Matrix voice."

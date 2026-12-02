@@ -307,6 +307,77 @@ async fn undeafening_leaves_the_mute_as_it_was() {
     call.await.unwrap();
 }
 
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "needs testing/fake_discord.ts and YAPFAST_DISCORD_TEST_SERVER"]
+async fn a_rapid_switch_cancels_the_old_handshake_and_can_return() {
+    let _alone = CALLS.lock().await;
+    assert!(yapfast_discord::client::test_server().is_some());
+    let _ = rustls::crypto::aws_lc_rs::default_provider().install_default();
+    let discord = Discord::start(yapfast_discord::token::load().unwrap()).unwrap();
+    let mut online = discord.snapshots();
+    tokio::time::timeout(
+        Duration::from_secs(8),
+        online.wait_for(|snapshot| snapshot.status == Status::Online),
+    )
+    .await
+    .unwrap()
+    .unwrap();
+
+    const GUILD: &str = "1400000000000000100";
+    const LOUNGE: &str = "1400000000000000103";
+    let away = crate::discord::room_id(GUILD, "1400000000000000105");
+    assert!(
+        control("/_control/voice-discovery?off")
+            .await
+            .starts_with("HTTP/1.1 200")
+    );
+    let (commands, mut received) = mpsc::unbounded_channel();
+    let mut state = State {
+        room: Some(crate::discord::room_id(GUILD, LOUNGE)),
+        phase: Phase::Joining,
+        ..State::default()
+    };
+    let (snapshots, _states) = watch::channel(state.clone());
+    let switching = async {
+        online
+            .wait_for(|snapshot| {
+                snapshot.voice.get(LOUNGE).is_some_and(|members| {
+                    members
+                        .iter()
+                        .any(|member| Some(&member.user_id) == snapshot.user_id.as_ref())
+                })
+            })
+            .await
+            .unwrap();
+        commands.send(Command::Join(away.clone())).unwrap();
+    };
+    let (next, ()) = tokio::time::timeout(Duration::from_secs(3), async {
+        tokio::join!(
+            call(
+                &discord,
+                GUILD,
+                LOUNGE,
+                &mut state,
+                &mut received,
+                &snapshots,
+                None
+            ),
+            switching
+        )
+    })
+    .await
+    .expect("a new choice interrupts the unresponsive handshake");
+    assert_eq!(next.unwrap().as_deref(), Some(away.as_str()));
+
+    // The next room was never sent. Going back still gets fresh credentials.
+    control("/_control/voice-discovery").await;
+    tokio::time::timeout(Duration::from_secs(3), discord.join(GUILD, LOUNGE))
+        .await
+        .expect("the same room must answer even if the transfer never went out")
+        .unwrap();
+    discord.leave(GUILD);
+}
+
 /// One call in `guild`'s `channel` until it connects, then left; the next
 /// call starts straight after, as switching calls leaves one and joins the
 /// next.

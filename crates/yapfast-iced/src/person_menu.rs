@@ -43,6 +43,7 @@ pub const PERSON_FIELD: &str = "person-field";
 pub enum Event {
     Text(String),
     Choose(usize),
+    ToggleRole(String),
     Tick,
     Answer,
     Close,
@@ -301,6 +302,7 @@ impl Dialog {
         match event {
             Event::Text(text) => self.text = text,
             Event::Choose(index) => cx.dispatch(Action::ChoosePersonOption(index)),
+            Event::ToggleRole(role) => cx.dispatch(Action::TogglePersonRole(role)),
             Event::Tick => self.ticked = !self.ticked,
             Event::Answer => {
                 let Some(dialog) = &cx.state().person_dialog else {
@@ -375,7 +377,13 @@ impl<'a> View<'a> {
     /// again, why it failed, Cancel and its button.
     fn view(self) -> Option<Element<'a, Message>> {
         let dialog = self.cx.state.person_dialog.as_ref()?;
-        let prompt = prompt(self.cx.state, dialog);
+        let mut prompt = prompt(self.cx.state, dialog);
+        let adding_roles = dialog.ask == PersonAsk::AddRoles;
+        let french_roles = adding_roles && self.cx.layout.prefs.french_settings;
+        if french_roles {
+            prompt.title = format!("Ajouter des rôles à {}", dialog.name);
+            prompt.confirm = "Valider";
+        }
         let theme = self.cx.look.theme;
         let close = Message::Person(Event::Close);
         let mut body = column![self.cx.look.dialog_head(prompt.title, close.clone())]
@@ -413,6 +421,45 @@ impl<'a> View<'a> {
             }
             body = body.push(input);
         }
+        if adding_roles && let Some(server) = &dialog.server {
+            let mut rows = column![].spacing(2);
+            let mut any = false;
+            for choice in self
+                .cx
+                .app
+                .role_choices(server, &dialog.user)
+                .into_iter()
+                .filter(|choice| choice.grantable && !choice.held)
+            {
+                any = true;
+                rows = rows.push(self.cx.look.menu_item(
+                    Item {
+                        label: choice.role.name.into(),
+                        icon: None,
+                        danger: false,
+                        slot: false,
+                        disabled: dialog.saving,
+                        subtitle: None,
+                        check: crate::controls::Check::Box(
+                            dialog.roles_to_add.contains(&choice.role.id),
+                        ),
+                    },
+                    Light::Pointer,
+                    Message::Person(Event::ToggleRole(choice.role.id)),
+                ));
+            }
+            if any {
+                body = body
+                    .push(iced::widget::container(iced::widget::scrollable(rows)).max_height(240));
+            } else {
+                let message = if french_roles {
+                    "Aucun rôle à ajouter."
+                } else {
+                    "No roles to add."
+                };
+                body = body.push(text(message).size(14).color(theme.secondary));
+            }
+        }
         if dialog.ask == PersonAsk::Call {
             body = body.push(self.cx.look.menu_item(
                 Item {
@@ -440,11 +487,19 @@ impl<'a> View<'a> {
         } else {
             Kind::Primary
         };
-        let answer = (!loading && !dialog.saving).then_some(Message::Person(Event::Answer));
+        let answer =
+            (!loading && !dialog.saving && (!adding_roles || !dialog.roles_to_add.is_empty()))
+                .then_some(Message::Person(Event::Answer));
+        let cancel = (!(adding_roles && dialog.saving)).then_some(close.clone());
         body = body.push(
             row![
                 Space::new().width(Length::Fill),
-                action(theme, "Cancel", Kind::Ghost, Some(close.clone())),
+                action(
+                    theme,
+                    if french_roles { "Annuler" } else { "Cancel" },
+                    Kind::Ghost,
+                    cancel
+                ),
                 action(theme, prompt.confirm, kind, answer),
             ]
             .spacing(8),
@@ -542,6 +597,13 @@ fn prompt(state: &AppState, dialog: &yapfast_core::application::PersonDialog) ->
             "Everyone in this server sees it. Leave it empty to reset it to their name.".to_owned(),
             "Nickname",
             "Save",
+            false,
+        ),
+        PersonAsk::AddRoles => (
+            format!("Add roles to {name}"),
+            String::new(),
+            "",
+            "Add roles",
             false,
         ),
         PersonAsk::Timeout => (

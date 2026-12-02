@@ -392,7 +392,14 @@ profile once each time the open DM changes to someone else. Yapfast fetches it
 from `GET /users/{id}/profile` with the open server's id, so the server's
 nickname, avatar, banner, bio and pronouns win over the person's own, and the
 profile lists their roles in role order, when they joined Discord and the server,
-and the servers and friends the account shares with them. It also carries the
+and the servers and friends the account shares with them. On a server
+profile, **+** beside the roles opens the roles this account can grant.
+Checking a role only selects it. **Add roles** sends each selected
+addition and keeps the member's other roles. The card confirms a
+successful request, and the dialog reports any partial failure. The
+server enforces role permissions.
+
+The profile also carries the
 accounts they linked (`connected_accounts`), which the full profile lists under
 Connections. The small card leaves them to the full profile, unless Settings ›
 Appearance's "Show connections on profile cards" is on (off by default): then

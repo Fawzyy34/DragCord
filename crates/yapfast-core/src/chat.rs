@@ -4483,6 +4483,8 @@ pub enum MemberChange {
         role: String,
         add: bool,
     },
+    /// Adds the confirmed roles without replacing the member's existing set.
+    AddRoles(Vec<String>),
     /// Time them out until then, in Unix milliseconds, or with none end
     /// their timeout. The reason goes to the server's audit log.
     Timeout {
@@ -4798,6 +4800,12 @@ pub enum Event {
     /// Whether [`DiscordCommand::SetNote`] or [`DiscordCommand::SetNickname`]
     /// saved it, or why not.
     PersonSaved(Result<(), String>),
+    RolesAdded {
+        server: String,
+        user: String,
+        added: Vec<String>,
+        error: Option<String>,
+    },
     /// Whether [`DiscordCommand::SetCustomStatus`] changed it, or why not.
     CustomStatusSet(Result<(), String>),
     /// Whether [`DiscordCommand::SetStatus`] changed it, or why not.

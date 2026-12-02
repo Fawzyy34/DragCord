@@ -217,16 +217,24 @@ impl Call {
     /// Connects to `server` for `channel_id`, as when Discord moves the call
     /// to another voice server, or someone moves this account to another
     /// channel of the server. What plays carries on there.
-    pub async fn move_to(&mut self, server: &VoiceServer, channel_id: &str) -> Result<()> {
-        let identity = identity(server, &self.server_id, channel_id)?;
-        let (reply, replied) = oneshot::channel();
-        if self.orders.send(Order::Move(identity, reply)).is_err() {
-            bail!("the call has ended");
+    pub fn move_to(
+        &self,
+        server: &VoiceServer,
+        channel_id: &str,
+    ) -> impl Future<Output = Result<()>> + use<> {
+        let identity = identity(server, &self.server_id, channel_id);
+        let orders = self.orders.clone();
+        async move {
+            let (reply, replied) = oneshot::channel();
+            if orders.send(Order::Move(identity?, reply)).is_err() {
+                bail!("the call has ended");
+            }
+            drop(orders);
+            replied
+                .await
+                .context("the call ended while moving")?
+                .context("could not connect to Discord voice")
         }
-        replied
-            .await
-            .context("the call ended while moving")?
-            .context("could not connect to Discord voice")
     }
 
     /// Sends this input's audio from now on, replacing any before it.

@@ -1949,6 +1949,16 @@ fn change_person(
                 DiscordCommand::SetNote { .. } | DiscordCommand::SetNickname { .. } => {
                     Event::PersonSaved(Err(why.into()))
                 }
+                DiscordCommand::Member {
+                    server,
+                    user,
+                    change: MemberChange::AddRoles(_),
+                } => Event::RolesAdded {
+                    server,
+                    user,
+                    added: Vec::new(),
+                    error: Some(why.into()),
+                },
                 DiscordCommand::Member { change, .. } if from_dialog(&change) => {
                     Event::PersonSaved(Err(why.into()))
                 }
@@ -1998,6 +2008,35 @@ fn change_person(
                             .await,
                         "change the nickname",
                     ),
+                    MemberChange::AddRoles(roles) => {
+                        let total = roles.len();
+                        let mut added = Vec::with_capacity(total);
+                        let mut error = None;
+                        for role in roles {
+                            if let Err(failure) = discord
+                                .stepping_up(|| discord.member_role(guild, &user, &role, true))
+                                .await
+                            {
+                                tracing::warn!(
+                                    error = format!("{failure:#}"),
+                                    "could not add a selected member role"
+                                );
+                                error = Some(format!(
+                                    "Added {} of {total} roles. Discord refused the next role: {failure}",
+                                    added.len()
+                                ));
+                                break;
+                            }
+                            added.push(role);
+                        }
+                        let _ = events.send(Event::RolesAdded {
+                            server,
+                            user,
+                            added,
+                            error,
+                        });
+                        return;
+                    }
                     MemberChange::Role { role, add } => (
                         discord
                             .stepping_up(|| discord.member_role(guild, &user, &role, add))

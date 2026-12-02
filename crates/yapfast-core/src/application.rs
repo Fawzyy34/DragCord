@@ -246,6 +246,7 @@ pub struct PersonDialog {
     /// Which of a timeout's [`TIMEOUT_TIMES`], or of a ban's
     /// [`BAN_HISTORY`], is chosen.
     pub choice: usize,
+    pub roles_to_add: Vec<String>,
 }
 
 /// What a [`PersonDialog`] asks for.
@@ -261,6 +262,7 @@ pub enum PersonAsk {
     // A server member's, with [`Action::AskMember`].
     /// Their nickname in the server, this account's own included.
     ServerNickname,
+    AddRoles,
     Timeout,
     Kick,
     Ban,
@@ -463,6 +465,8 @@ pub struct Viewer {
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct ProfileView {
     pub profile: Profile,
+    pub role_server: Option<String>,
+    pub roles_added: usize,
     pub large: bool,
     /// The rest of a Discord profile is on its way.
     pub loading: bool,
@@ -1749,7 +1753,14 @@ impl AppState {
     }
 
     pub fn can_join_voice(&self, id: &str) -> bool {
-        !matches!(self.voice.phase, Phase::Joining | Phase::Leaving)
+        let supersedes_join = self.voice.phase == Phase::Joining
+            && Network::of(id) == Network::Discord
+            && self
+                .voice
+                .room
+                .as_deref()
+                .is_some_and(|room| room != id && Network::of(room) == Network::Discord);
+        (supersedes_join || !matches!(self.voice.phase, Phase::Joining | Phase::Leaving))
             && self.rooms.iter().any(|room| {
                 room.id == id
                     // A Discord DM or group DM has a call; a request waits for an answer.
@@ -2561,6 +2572,7 @@ pub enum Action {
     /// Choose a timeout's length or how much a ban deletes, by its index in
     /// [`TIMEOUT_TIMES`] or [`BAN_HISTORY`].
     ChoosePersonOption(usize),
+    TogglePersonRole(String),
     /// Give a member a role or take it away, or end their timeout, when this
     /// account may; the rest of [`chat::MemberChange`] goes through
     /// [`Action::AskMember`].
@@ -4402,7 +4414,14 @@ impl Application {
             } => self.ask_person(user, ask, location),
             Action::AnswerPerson(text) => self.answer_person(text),
             Action::ClosePersonDialog => {
-                self.state.person_dialog = None;
+                if !self
+                    .state
+                    .person_dialog
+                    .as_ref()
+                    .is_some_and(|dialog| dialog.ask == PersonAsk::AddRoles && dialog.saving)
+                {
+                    self.state.person_dialog = None;
+                }
                 vec![]
             }
             Action::MentionPerson(user) => self.mention_person(user),
@@ -4415,6 +4434,7 @@ impl Application {
                 }
                 vec![]
             }
+            Action::TogglePersonRole(role) => self.toggle_person_role(role),
             Action::ChangeMember {
                 place,
                 user,
@@ -5307,6 +5327,14 @@ impl Application {
                         }
                     }
                 }
+            }
+            Event::RolesAdded {
+                server,
+                user,
+                added,
+                error,
+            } => {
+                self.profile_roles_added(&server, &user, &added, error);
             }
             Event::PersonSaved(result) => {
                 if let Some(dialog) = &mut self.state.person_dialog {

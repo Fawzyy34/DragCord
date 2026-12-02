@@ -49,6 +49,42 @@ fn the_voice_panels_channel_line_opens_the_call_unless_it_shows() {
     assert_eq!(app.state.selected.as_deref(), Some("dm"));
 }
 
+#[test]
+fn rapid_discord_voice_switch_replaces_a_join_without_a_leave() {
+    let mut app = connected();
+    app.state.preview = false;
+    app.state.discord_online = true;
+    let room = app
+        .state
+        .rooms
+        .iter_mut()
+        .find(|room| room.id == "lounge")
+        .unwrap();
+    let room = Arc::make_mut(room);
+    room.id = "discord:10:12".into();
+    room.network = Network::Discord;
+    app.state.voice.room = Some("discord:10:11".into());
+    app.state.voice.phase = Phase::Joining;
+    let target = "discord:10:12";
+
+    assert!(
+        app.dispatch(Action::RequestJoinVoice(target.into()))
+            .is_empty()
+    );
+    assert_eq!(app.state.switch_voice.as_deref(), Some(target));
+    let effects = app.dispatch(Action::ConfirmVoiceSwitch);
+    assert!(matches!(
+        effects.as_slice(),
+        [Effect::Backend(Command::Voice(voice::Command::Join(room)))] if room == target
+    ));
+    app.skip_voice_switch_confirmation = true;
+    let effects = app.dispatch(Action::RequestJoinVoice(target.into()));
+    assert!(matches!(
+        effects.as_slice(),
+        [Effect::Backend(Command::Voice(voice::Command::Join(room)))] if room == target
+    ));
+}
+
 /// The streams effects watch, by user id.
 fn watches(effects: &[Effect]) -> Vec<&str> {
     effects

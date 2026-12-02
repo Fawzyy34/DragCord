@@ -73,17 +73,26 @@ impl VoiceJoin {
         }
     }
 
-    /// Waits for the server of a join just asked for, replacing any other.
+    /// Tracks a join. An identical request can use the answers already
+    /// on their way and only replaces the reply it delivers them to.
     pub(super) fn start(
         &mut self,
-        guild: String,
-        channel: String,
+        guild: &str,
+        channel: &str,
         reply: oneshot::Sender<Result<VoiceServer>>,
-    ) {
+    ) -> bool {
+        if let Some(waiting) = &mut self.pending
+            && waiting.guild == guild
+            && waiting.channel == channel
+        {
+            let replaced = std::mem::replace(&mut waiting.reply, reply);
+            let _ = replaced.send(Err(anyhow!("Another voice join replaced this one.")));
+            return false;
+        }
         self.deadline.as_mut().reset(Instant::now() + JOIN_TIMEOUT);
         let pending = Pending {
-            guild,
-            channel,
+            guild: guild.into(),
+            channel: channel.into(),
             reply,
             session_id: None,
             server: None,
@@ -97,6 +106,7 @@ impl VoiceJoin {
                 .reply
                 .send(Err(anyhow!("Another voice join replaced this one.")));
         }
+        true
     }
 
     /// Stops waiting for a join in `guild`, which this account left;
@@ -141,8 +151,8 @@ impl VoiceJoin {
                         .as_deref()
                         .is_none_or(|session| data["session_id"] == session) =>
             {
-                waiting.session_id = data["session_id"].as_str().map(str::to_owned);
                 if data["channel_id"] == waiting.channel.as_str() {
+                    waiting.session_id = data["session_id"].as_str().map(str::to_owned);
                     waiting.in_channel = true;
                 } else {
                     waiting.elsewhere += 1;
@@ -212,7 +222,7 @@ mod tests {
         );
         let (reply, mut answer) = oneshot::channel();
         let mut join = VoiceJoin::new();
-        join.start("10".into(), "11".into(), reply);
+        join.start("10", "11", reply);
         let dispatch = |event, data| Dispatch { event, data };
         let state = |session: &str| json!({"guild_id": "10", "user_id": "1", "channel_id": "11", "session_id": session});
         join.apply(&tracker, &dispatch(Event::VoiceStateUpdate, state("phone")));
@@ -228,6 +238,35 @@ mod tests {
         let server = answer.try_recv().unwrap().unwrap();
         assert_eq!(server.session_id, "here");
         assert!(!join.leave("10"), "nothing is under way once answered");
+    }
+
+    #[tokio::test]
+    async fn waits_for_the_selected_voice_channel() {
+        let tracker = Tracker::from_ready(
+            "1".into(),
+            &json!({"session_id": "here", "user": {"id": "1"}}),
+            Default::default(),
+        );
+        let (reply, mut answer) = oneshot::channel();
+        let mut join = VoiceJoin::new();
+        join.start("10", "12", reply);
+        let state = |channel: Value| Dispatch {
+            event: Event::VoiceStateUpdate,
+            data: json!({"guild_id": "10", "user_id": "1", "channel_id": channel, "session_id": "here"}),
+        };
+        let voice_server = Dispatch {
+            event: Event::VoiceServerUpdate,
+            data: json!({"guild_id": "10", "token": "new", "endpoint": "e"}),
+        };
+
+        // A late leave or an acknowledgment for the previously selected room
+        // is not the state for this join, even with the same gateway session.
+        join.apply(&tracker, &state(Value::Null));
+        join.apply(&tracker, &state(json!("11")));
+        join.apply(&tracker, &voice_server);
+        assert!(join.waiting());
+        join.apply(&tracker, &state(json!("12")));
+        assert_eq!(answer.try_recv().unwrap().unwrap().token, "new");
     }
 
     #[test]
@@ -262,7 +301,7 @@ mod tests {
         );
         let (reply, _answer) = oneshot::channel();
         let mut join = VoiceJoin::new();
-        join.start("10".into(), "11".into(), reply);
+        join.start("10", "11", reply);
         let dispatch = |event, data| Dispatch { event, data };
         let state = |session: &str, channel: Value| json!({"guild_id": "10", "user_id": "1", "channel_id": channel, "session_id": session});
         join.apply(

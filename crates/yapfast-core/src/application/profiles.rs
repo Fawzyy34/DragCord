@@ -195,8 +195,15 @@ impl Application {
     ) -> Vec<Effect> {
         let fetch = Network::of(&room) == Network::Discord && !self.state.preview;
         let user = profile.id.clone();
+        #[cfg(feature = "discord")]
+        let role_server = self
+            .discord_place(&room)
+            .map(|(server, _, _)| discord::server_id(&server.id));
+        #[cfg(not(feature = "discord"))]
+        let role_server = None;
         self.state.profile = Some(Arc::new(ProfileView {
             profile,
+            role_server,
             large,
             loading: fetch,
             kept: false,

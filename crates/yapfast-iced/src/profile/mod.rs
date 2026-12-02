@@ -99,6 +99,10 @@ pub enum Event {
     TabScrolled(f32, f32),
     Close,
     Befriend(String),
+    AddRoles {
+        server: String,
+        user: String,
+    },
     /// What a one-to-one DM's opening does about its person, by their id.
     Relate(String, Relate),
     Message(String),
@@ -330,6 +334,11 @@ impl Profiles {
                 cx.request(Request::Focus(Focus::Default));
             }
             Event::Befriend(user) => cx.dispatch(Action::Befriend(user)),
+            Event::AddRoles { server, user } => cx.dispatch(Action::AskMember {
+                place: server,
+                user,
+                ask: yapfast_core::application::PersonAsk::AddRoles,
+            }),
             Event::ActivityButton(press) => {
                 cx.dispatch(Action::OpenActivityButton(Arc::unwrap_or_clone(press)));
             }

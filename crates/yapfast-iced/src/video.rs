@@ -685,10 +685,13 @@ impl<M> Widget<M, Theme, Renderer> for Video {
         _style: &renderer::Style,
         layout: Layout<'_>,
         _cursor: mouse::Cursor,
-        _viewport: &Rectangle,
+        viewport: &Rectangle,
     ) {
         use iced::advanced::{Renderer as _, image::Renderer as _};
         let tile = layout.bounds();
+        if !tile.intersects(viewport) {
+            return;
+        }
         let Some((handle, size)) = self.shared.frame(&self.key) else {
             renderer.fill_quad(
                 renderer::Quad {

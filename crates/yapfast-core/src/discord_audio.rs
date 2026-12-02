@@ -96,11 +96,12 @@ impl Hearing {
     }
 
     /// The Discord users heard speaking just now.
-    pub fn speaking(&self) -> Vec<u64> {
+    pub fn speaking(&self, out: &mut Vec<u64>) {
         let now = Instant::now();
         let mut heard = self.heard.lock().unwrap();
         heard.retain(|_, at| now.duration_since(*at) < SPEAKING_HOLD);
-        heard.keys().copied().collect()
+        out.clear();
+        out.extend(heard.keys().copied());
     }
 }
 
@@ -189,9 +190,31 @@ fn mix(
     speakers: f32,
     out: &mut [i16],
 ) {
+    let mut single_gain = None;
+    if sounds.is_empty() {
+        match voices {
+            [] => {
+                out.fill(0);
+                return;
+            }
+            [(user, samples)] if samples.len() == out.len() => {
+                let gain = volume(*user);
+                if gain == 1.0 {
+                    out.copy_from_slice(samples);
+                    return;
+                }
+                if gain == 0.0 {
+                    out.fill(0);
+                    return;
+                }
+                single_gain = Some(gain);
+            }
+            _ => {}
+        }
+    }
     let mut sum = [0f32; FRAME_SAMPLES];
     for (user, samples) in voices {
-        let gain = volume(*user);
+        let gain = single_gain.unwrap_or_else(|| volume(*user));
         if gain == 0.0 {
             continue;
         }
@@ -1323,6 +1346,19 @@ mod tests {
     use super::*;
 
     #[test]
+    fn unity_gain_voice_is_bit_exact_and_silence_replaces_old_samples() {
+        let mut pcm = [0; FRAME_SAMPLES];
+        for (index, sample) in pcm.iter_mut().enumerate() {
+            *sample = index.wrapping_mul(997) as i16;
+        }
+        let mut out = [i16::MAX; FRAME_SAMPLES];
+        mix(&[(1, &pcm)], |_| 1.0, &mut vec![], 1.0, &mut out);
+        assert_eq!(out, pcm);
+        mix(&[], |_| unreachable!(), &mut vec![], 1.0, &mut out);
+        assert_eq!(out, [0; FRAME_SAMPLES]);
+    }
+
+    #[test]
     fn mixing_adds_voices_and_clips() {
         let loud = vec![30_000i16; FRAME * 2];
         let quiet = vec![100i16; FRAME * 2];
@@ -1696,7 +1732,9 @@ mod tests {
         let speech = vec![8_000i16; FRAME * 2];
         let hiss = vec![10i16; FRAME * 2];
         hearing.tick(&[(1, &speech), (2, &hiss)]);
-        assert_eq!(hearing.speaking(), vec![1]);
+        let mut speaking = Vec::new();
+        hearing.speaking(&mut speaking);
+        assert_eq!(speaking, vec![1]);
     }
 
     const MS: Duration = Duration::from_millis(1);

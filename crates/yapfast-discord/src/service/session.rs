@@ -424,9 +424,22 @@ impl Session<'_> {
                 channel,
                 reply,
             } => {
-                let sent = gateway.join_voice(server(&guild), &channel).await;
-                self.join.start(guild, channel, reply);
-                sent
+                if reply.is_closed() {
+                    return Ok(());
+                }
+                if !self.join.start(&guild, &channel, reply) {
+                    return Ok(());
+                }
+                // A rapid switch back can arrive before a newer room was
+                // ever sent. An unchanged room gets no new server update.
+                if self.tracker.in_voice_here(&guild)
+                    && self.tracker.voice_channel(&guild) == Some(channel.as_str())
+                {
+                    gateway
+                        .update_voice_state(server(&guild), None, false, false, false)
+                        .await?;
+                }
+                gateway.join_voice(server(&guild), &channel).await
             }
             Request::Leave { guild } => {
                 // A call there on another client stays: no channel would
