@@ -6,7 +6,11 @@
 
 #[cfg(feature = "desktop")]
 mod autostart;
+#[cfg(feature = "desktop")]
+mod blur;
 mod build_info;
+#[cfg(all(feature = "desktop", target_os = "linux"))]
+mod color_scheme;
 #[cfg(feature = "desktop")]
 mod copy;
 #[cfg(feature = "desktop")]
@@ -35,7 +39,7 @@ mod protocol;
 #[cfg(all(feature = "desktop", windows))]
 pub const APP_ID: &str = yapfast_core::APP_ID;
 #[cfg(all(feature = "desktop", not(windows)))]
-pub const APP_ID: &str = "io.github.yapfast.Yapfast";
+pub const APP_ID: &str = "io.github.Fawzyy34.DragCord";
 #[cfg(feature = "desktop")]
 mod tray;
 #[cfg(feature = "desktop")]
@@ -251,7 +255,7 @@ fn help() -> String {
         ""
     };
     format!(
-        "Usage: yapfast [--preview] [--data-dir PATH] [--renderer gpu|software] [--background] [--default-theme] [--theme-dev FOLDER] [LINK]\n\
+        "Usage: dragcord [--preview] [--data-dir PATH] [--renderer gpu|software] [--background] [--default-theme] [--theme-dev FOLDER] [LINK]\n\
          \x20      yapfast [--smoke-test | --version | --help{links}]\n\
          \x20      yapfast --call-experiment [--resume PATH]\n\
          \x20      yapfast [--voice-demo | --audio-devices]\n\
@@ -425,7 +429,7 @@ fn launch(
     if !preview {
         desktop_entry::install();
     }
-    if !preview {
+    if !preview && yapfast_core::portable_directory().is_none() {
         if protocol::SUPPORTED {
             protocol::refresh(&root);
         }
@@ -502,7 +506,7 @@ fn flag_argument(arguments: &mut Vec<String>, flag: &str) -> bool {
 
 /// Comes before the link a desktop hands Yapfast, as its registrations
 /// write it: `yapfast --open-link LINK`.
-const OPEN_LINK: &str = "--enhanced-open-link";
+const OPEN_LINK: &str = "--dragcord-open-link";
 
 /// Gives `discord:` back to the app that had it; the uninstaller runs it.
 #[cfg(feature = "desktop")]
@@ -538,7 +542,7 @@ fn link_arguments(arguments: &mut Vec<String>) -> Vec<String> {
             argument.split_once(':').is_some_and(|(scheme, _)| {
                 scheme.eq_ignore_ascii_case("discord")
                     || scheme.eq_ignore_ascii_case("yapfast")
-                    || scheme.eq_ignore_ascii_case("yapfast-enhanced")
+                    || scheme.eq_ignore_ascii_case("dragcord")
             }) || written_link(argument).is_some()
         })
         .collect()
@@ -548,7 +552,7 @@ fn link_arguments(arguments: &mut Vec<String>) -> Vec<String> {
 fn written_link(link: &str) -> Option<String> {
     #[cfg(feature = "desktop")]
     return match link.split_once(':') {
-        Some((scheme, path)) if scheme.eq_ignore_ascii_case("yapfast-enhanced") => {
+        Some((scheme, path)) if scheme.eq_ignore_ascii_case("dragcord") => {
             yapfast_core::discord::discord_link(&format!("yapfast:{path}"))
         }
         _ => yapfast_core::discord::discord_link(link),

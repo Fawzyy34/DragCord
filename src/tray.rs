@@ -297,13 +297,13 @@ mod linux {
                 }
                 .into()
             };
-            let mut menu = vec![item("Open Discord(Y)", Choice::Open)];
+            let mut menu = vec![item("Open DragCord", Choice::Open)];
             if self.shown.call {
                 menu.push(item("Disconnect", Choice::Disconnect));
             }
             menu.push(MenuItem::Separator);
             menu.push(item("Check for updates", Choice::CheckForUpdates));
-            menu.push(item("Restart Discord(Y)", Choice::Restart));
+            menu.push(item("Restart DragCord", Choice::Restart));
             menu.push(MenuItem::Separator);
             menu.push(item("Quit", Choice::Quit));
             menu
@@ -407,7 +407,7 @@ mod windows {
                 let window = CreateWindowExW(
                     0,
                     w!("YapfastTray"),
-                    w!("Open Discord(Y)"),
+                    w!("Open DragCord"),
                     WS_OVERLAPPED,
                     0,
                     0,
@@ -571,13 +571,13 @@ mod windows {
                     ..std::mem::zeroed()
                 },
             );
-            AppendMenuW(menu, MF_STRING, OPEN, w!("Open Discord(Y)"));
+            AppendMenuW(menu, MF_STRING, OPEN, w!("Open DragCord"));
             if call {
                 AppendMenuW(menu, MF_STRING, DISCONNECT, w!("Disconnect"));
             }
             AppendMenuW(menu, MF_SEPARATOR, 0, std::ptr::null());
             AppendMenuW(menu, MF_STRING, CHECK_FOR_UPDATES, w!("Check for updates"));
-            AppendMenuW(menu, MF_STRING, RESTART, w!("Restart Discord(Y)"));
+            AppendMenuW(menu, MF_STRING, RESTART, w!("Restart DragCord"));
             AppendMenuW(menu, MF_SEPARATOR, 0, std::ptr::null());
             AppendMenuW(menu, MF_STRING, QUIT, w!("Quit"));
             SetMenuDefaultItem(menu, OPEN as u32, 0);

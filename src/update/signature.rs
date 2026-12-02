@@ -31,11 +31,8 @@ pub struct Keys {
 /// apart from it, for when the first is lost.
 #[cfg(not(test))]
 pub const KEYS: Keys = Keys {
-    stable: &[
-        include_str!("../../packaging/keys/stable.pub"),
-        include_str!("../../packaging/keys/stable-backup.pub"),
-    ],
-    nightly: &[include_str!("../../packaging/keys/nightly.pub")],
+    stable: &[include_str!("../../packaging/keys/dragcord.pub")],
+    nightly: &[],
 };
 
 /// The tests' own keys, which `testdata/sign` signs with.

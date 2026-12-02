@@ -36,7 +36,7 @@ fn command(root: &Path) -> std::io::Result<Vec<String>> {
     // The upstream client detects its handler with this substring.
     if program.to_ascii_lowercase().contains("yapfast.exe") {
         return Err(std::io::Error::other(
-            "Use Discord(Y).exe to register Discord links alongside Yapfast.",
+            "Use DragCord.exe to register Discord links alongside Yapfast.",
         ));
     }
     let mut command = vec![program];
@@ -92,11 +92,11 @@ mod windows {
     };
 
     const PROTOCOL: &str = r"Software\Classes\discord";
-    const YAPFAST_PROTOCOL: &str = r"Software\Classes\yapfast-enhanced";
-    const YAPFAST_COMMAND: &str = r"Software\Classes\yapfast-enhanced\shell\open\command";
-    const YAPFAST_ICON: &str = r"Software\Classes\yapfast-enhanced\DefaultIcon";
+    const YAPFAST_PROTOCOL: &str = r"Software\Classes\dragcord";
+    const YAPFAST_COMMAND: &str = r"Software\Classes\dragcord\shell\open\command";
+    const YAPFAST_ICON: &str = r"Software\Classes\dragcord\DefaultIcon";
     const COMMAND: &str = r"Software\Classes\discord\shell\open\command";
-    const BACKUP: &str = r"Software\Yapfast Enhanced\DiscordProtocol";
+    const BACKUP: &str = r"Software\DragCord\DiscordProtocol";
     const PREVIOUS_COMMAND: &str = "PreviousCommand";
     const HAD_COMMAND: &str = "HadCommand";
     const HAD_URL_PROTOCOL: &str = "HadUrlProtocol";
@@ -183,7 +183,7 @@ mod windows {
     /// Registers Yapfast's own scheme for this copy, as the installer
     /// does, so a portable copy can be handed `yapfast:` links too.
     fn register_yapfast(root: &Path, ours: &str) -> io::Result<()> {
-        set_string(YAPFAST_PROTOCOL, None, "URL:Discord(Y) Protocol")?;
+        set_string(YAPFAST_PROTOCOL, None, "URL:DragCord Protocol")?;
         set_string(YAPFAST_PROTOCOL, Some("URL Protocol"), "")?;
         let program = super::command(root)?
             .into_iter()
@@ -217,7 +217,7 @@ mod windows {
 
     /// Whether Enhanced registered the handler, including from a moved folder.
     fn is_ours(command: &str) -> bool {
-        command.ends_with(" --enhanced-open-link \"%1\"")
+        command.ends_with(" --dragcord-open-link \"%1\"")
     }
 
     fn official_yapfast(command: &str) -> bool {
@@ -344,8 +344,7 @@ mod windows {
 
         #[test]
         fn recognises_its_own_registered_command() {
-            let enhanced =
-                r#""C:\Apps\Yapfast Enhanced\yapfast-enhanced.exe" --enhanced-open-link "%1""#;
+            let enhanced = r#""C:\Apps\DragCord\dragcord.exe" --dragcord-open-link "%1""#;
             assert!(is_ours(enhanced));
             let official = r#""C:\Apps\Yapfast\yapfast.exe" --open-link "%1""#;
             assert!(!is_ours(official));
@@ -353,7 +352,7 @@ mod windows {
             assert!(!official_yapfast(enhanced));
             assert!(!is_ours(r#""C:\Apps\Discord\Discord.exe" "%1""#));
             assert_eq!(
-                command_line(&[r"C:\Apps\Yapfast Enhanced\yapfast-enhanced.exe".into()]),
+                command_line(&[r"C:\Apps\DragCord\dragcord.exe".into()]),
                 enhanced
             );
         }

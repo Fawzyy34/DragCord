@@ -235,7 +235,11 @@ impl Picker {
     /// the picker's target.
     fn emoji_lists(&self, app: &Application) -> Lists {
         let query = self.field.text().trim().trim_matches(':').to_lowercase();
-        let sets = app.emoji_sets();
+        let room = match &self.target {
+            Target::React(item, _) => app.state.room_of(item).map(String::as_str),
+            _ => app.state.selected.as_deref(),
+        };
+        let sets = app.emoji_sets_for(room);
         let (favorites, frequent) = if query.is_empty() {
             let by_id: HashMap<&str, &CustomEmoji> = sets
                 .iter()
@@ -250,7 +254,7 @@ impl Picker {
                 }
             };
             let mut frequent = names::discord_keys(used, &by_id);
-            for key in app.frequent_reactions(16) {
+            for key in app.frequent_reactions_in(room, 16) {
                 if !frequent.iter().any(|(known, _)| *known == key) {
                     frequent.push((key, true));
                 }
@@ -487,8 +491,30 @@ impl Picker {
         match self.emoji_cell(index) {
             Some((face, true)) => {
                 let key = face.key();
+                // Shift and a click keeps the picker open for another, as
+                // in Discord's client, wherever more than one can go.
+                let many = matches!(
+                    self.target,
+                    Target::Composer | Target::Edit | Target::React(..)
+                );
+                if cx.modifiers.shift() && many {
+                    cx.request(Request::PlaceEmoji {
+                        target: self.target.clone(),
+                        key,
+                    });
+                    return Task::none();
+                }
                 self.place_emoji(key, cx)
             }
+            Some((Face::Custom(emoji), false)) if cx.layout.prefs.unlock_nitro_emojis => self
+                .place_expression_link(
+                    yapfast_core::yapfast_discord::ready::custom_emoji(
+                        &emoji.id,
+                        emoji.animated,
+                        48,
+                    ),
+                    cx,
+                ),
             _ => Task::none(),
         }
     }
@@ -636,7 +662,14 @@ impl<'a> View<'a> {
                         .padding(0)
                         .width(CELL)
                         .height(CELL)
-                        .on_press_maybe(usable.then_some(Message::Picker(Event::Pick(index))))
+                        .on_press_maybe(
+                            (*usable
+                                || matches!(face, Face::Custom(_))
+                                    && self.s.target == super::Target::Composer
+                                    && self.cx.layout.prefs.unlock_nitro_emojis
+                                    && self.cx.state.can_pick_gifs())
+                            .then_some(Message::Picker(Event::Pick(index))),
+                        )
                         .style(lit_style(None, wash, 6.0));
                     let mut layers = stack![cell];
                     if *favorite || picker.hover == Some(index) {

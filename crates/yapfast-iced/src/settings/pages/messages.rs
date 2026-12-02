@@ -12,10 +12,89 @@ use crate::{
 
 pub(super) const DATE_FORMATS: [&str; 3] = ["Day/Month/Year", "Month/Day/Year", "Year-Month-Day"];
 
+const LANGUAGES: [&str; 12] = [
+    "English",
+    "Français",
+    "Español",
+    "Deutsch",
+    "Italiano",
+    "Português (Brasil)",
+    "العربية",
+    "Русский",
+    "Türkçe",
+    "简体中文",
+    "日本語",
+    "한국어",
+];
+const EXPRESSION_TEXT: [[&str; 3]; 12] = [
+    [
+        "Unlock Nitro Emojis",
+        "Unlock Nitro Stickers",
+        "Insert an image link when native sending is unavailable.",
+    ],
+    [
+        "Débloquer les émojis Nitro",
+        "Débloquer les stickers Nitro",
+        "Insère un lien d’image lorsque l’envoi natif est indisponible.",
+    ],
+    [
+        "Desbloquear emojis Nitro",
+        "Desbloquear stickers Nitro",
+        "Inserta un enlace de imagen si no se puede enviar de forma nativa.",
+    ],
+    [
+        "Nitro-Emojis freischalten",
+        "Nitro-Sticker freischalten",
+        "Fügt einen Bildlink ein, wenn direktes Senden nicht möglich ist.",
+    ],
+    [
+        "Sblocca le emoji Nitro",
+        "Sblocca gli adesivi Nitro",
+        "Inserisce un link all’immagine quando l’invio nativo non è disponibile.",
+    ],
+    [
+        "Desbloquear emojis Nitro",
+        "Desbloquear figurinhas Nitro",
+        "Insere um link da imagem quando o envio nativo não está disponível.",
+    ],
+    [
+        "فتح رموز Nitro التعبيرية",
+        "فتح ملصقات Nitro",
+        "إدراج رابط صورة عندما لا يكون الإرسال الأصلي متاحًا.",
+    ],
+    [
+        "Разблокировать эмодзи Nitro",
+        "Разблокировать стикеры Nitro",
+        "Вставляет ссылку на изображение, если обычная отправка недоступна.",
+    ],
+    [
+        "Nitro emojilerinin kilidini aç",
+        "Nitro çıkartmalarının kilidini aç",
+        "Doğrudan gönderim kullanılamadığında bir görsel bağlantısı ekler.",
+    ],
+    [
+        "解锁 Nitro 表情",
+        "解锁 Nitro 贴纸",
+        "无法直接发送时插入图片链接。",
+    ],
+    [
+        "Nitro 絵文字のロックを解除",
+        "Nitro スタンプのロックを解除",
+        "通常の送信ができない場合は画像リンクを挿入します。",
+    ],
+    [
+        "Nitro 이모지 잠금 해제",
+        "Nitro 스티커 잠금 해제",
+        "기본 전송을 사용할 수 없으면 이미지 링크를 삽입합니다.",
+    ],
+];
+
 impl<'a> Page<'a> {
     pub(in crate::settings) fn messages_page(self) -> Element<'a, Message> {
         let theme = self.cx.look.theme;
         let prefs = &self.cx.layout.prefs;
+        let language = prefs.expression_language.min(LANGUAGES.len() - 1);
+        let [emoji, sticker, details] = EXPRESSION_TEXT[language];
         let twelve = prefs.twelve_hour_clock;
         let preview = self.sample(vec![
             text("Thinking co-op after nine, if people are up for it.")
@@ -36,6 +115,10 @@ impl<'a> Page<'a> {
         };
         form::page([
             form::title(theme, "Messages"),
+            form::heading(theme, "EXPRESSION SETTINGS LANGUAGE"),
+            crate::controls::choices_within(theme, &LANGUAGES, language, 520.0, |index| pref(Pref::ExpressionLanguage(index))),
+            self.flip(emoji, details, prefs.unlock_nitro_emojis, Pref::UnlockNitroEmojis),
+            self.flip(sticker, details, prefs.unlock_nitro_stickers, Pref::UnlockNitroStickers),
             preview,
             form::group([
                 form::heading(theme, "CLOCK"),
@@ -99,6 +182,12 @@ impl<'a> Page<'a> {
                 "Hold Alt over a channel or DM in the list to see its newest messages without opening it or marking it read.",
                 self.cx.layout.peek_channels,
                 Pref::PeekChannels,
+            ),
+            self.flip(
+                "Number keys for quick reactions",
+                "With a message's menu open, 1 to 4 add the four reactions at its top, each numbered in its corner.",
+                self.cx.layout.reaction_digits,
+                Pref::ReactionDigits,
             ),
             self.flip(
                 "Search DMs with the quick switcher",

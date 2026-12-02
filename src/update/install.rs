@@ -61,7 +61,7 @@ impl Target {
     /// rename stays on one filesystem; in the temporary folder for the installer.
     pub fn part(&self) -> PathBuf {
         match self {
-            Target::AppImage { current, .. } => current.with_file_name(".yapfast-update.part"),
+            Target::AppImage { current, .. } => current.with_file_name(".dragcord-update.part"),
             Target::Installer {
                 asset,
                 download_dir,
@@ -84,8 +84,8 @@ pub const FLAVOUR: &str = if cfg!(feature = "matrix") {
 const FLAVOURS: [&str; 1] = ["-full-preview"];
 
 /// Whether a release file `name` is `flavour`'s file for this platform,
-/// whose names end in `platform`: `Yapfast-0.5.0-x86_64.AppImage` is the
-/// release's and `Yapfast-0.5.0-full-preview-x86_64.AppImage` the full
+/// whose names end in `platform`: `DragCord-0.5.0-x86_64.AppImage` is the
+/// release's and `DragCord-0.5.0-full-preview-x86_64.AppImage` the full
 /// preview's, though both end the same.
 fn of_flavour(name: &str, platform: &str, flavour: &str) -> bool {
     let Some(stem) = name.strip_suffix(platform) else {
@@ -108,8 +108,16 @@ pub fn target_for(
     appimage: Option<&Path>,
     flavour: &str,
 ) -> Result<Target, String> {
+    // Only Inno Setup leaves this uninstaller beside the executable.
+    let source = if source == Source::Installer && !program.with_file_name("unins000.exe").is_file()
+    {
+        Source::Other
+    } else {
+        source
+    };
     let suffix = match source {
         Source::AppImage if cfg!(target_arch = "x86_64") => "-x86_64.AppImage",
+        Source::AppImage if cfg!(target_arch = "aarch64") => "-aarch64.AppImage",
         Source::Installer if cfg!(target_arch = "x86_64") => "-windows-x64-setup.exe",
         Source::AppImage | Source::Installer => {
             return Err("There's no download for your system yet.".into());
@@ -124,7 +132,9 @@ pub fn target_for(
     let asset = release
         .assets
         .iter()
-        .find(|asset| of_flavour(&asset.name, suffix, flavour))
+        .find(|asset| {
+            asset.name.starts_with("DragCord-") && of_flavour(&asset.name, suffix, flavour)
+        })
         .ok_or_else(|| match source {
             Source::Installer => "There's no Windows installer for this version yet.".to_owned(),
             _ => "There's no AppImage for this version yet.".to_owned(),
@@ -145,21 +155,13 @@ pub fn target_for(
         }
         _ => {
             let folder = program.parent().ok_or("Yapfast has no folder.")?;
-            // The installer left its uninstaller there; a folder without one
-            // was unpacked by hand or installed by something else.
-            if !folder.join("unins000.exe").is_file() {
-                return Err(
-                    "This copy can't update itself. Get the new version from the release page."
-                        .into(),
-                );
-            }
             if !writable(folder) {
                 return Err("Yapfast can't write to its own folder.".into());
             }
             Ok(Target::Installer {
                 asset,
                 program: program.to_path_buf(),
-                download_dir: std::env::temp_dir().join("yapfast-update"),
+                download_dir: std::env::temp_dir().join("dragcord-update"),
             })
         }
     }
@@ -553,10 +555,12 @@ mod tests {
             page: String::new(),
             notes: String::new(),
             assets: vec![
-                asset("Yapfast-0.4.1-x86_64.AppImage"),
-                asset("Yapfast-0.4.1-x86_64.AppImage.zsync"),
-                asset("Yapfast-0.4.1-windows-x64-setup.exe"),
-                asset("Yapfast-0.4.1-windows-x64.zip"),
+                asset("DragCord-0.4.1-x86_64.AppImage"),
+                asset("DragCord-0.4.1-x86_64.AppImage.zsync"),
+                asset("DragCord-0.4.1-aarch64.AppImage"),
+                asset("DragCord-0.4.1-windows-arm64.zip"),
+                asset("DragCord-0.4.1-windows-x64-setup.exe"),
+                asset("DragCord-0.4.1-windows-x64.zip"),
                 asset("SHA256SUMS.txt"),
                 asset("SHA256SUMS.txt.minisig"),
             ],
@@ -574,13 +578,16 @@ mod tests {
         };
         assert!(reason(Source::Manager("Scoop")).contains("Scoop"));
         assert!(reason(Source::Other).contains("can't update itself"));
-        if !cfg!(target_arch = "x86_64") {
+        if !cfg!(any(target_arch = "x86_64", target_arch = "aarch64")) {
             return;
         }
         // An AppImage in a folder that can be written to.
         let target = target_for(&release, Source::AppImage, &program, Some(&app), "").unwrap();
-        assert_eq!(target.asset().name, "Yapfast-0.4.1-x86_64.AppImage");
-        assert_eq!(target.part(), folder.path().join(".yapfast-update.part"));
+        assert_eq!(
+            target.asset().name,
+            format!("DragCord-0.4.1-{}.AppImage", std::env::consts::ARCH)
+        );
+        assert_eq!(target.part(), folder.path().join(".dragcord-update.part"));
         assert!(
             target_for(&release, Source::AppImage, &program, None, "")
                 .unwrap_err()
@@ -591,16 +598,19 @@ mod tests {
             reason(Source::Installer).contains("can't update itself"),
             "no uninstaller"
         );
+        if !cfg!(target_arch = "x86_64") {
+            return;
+        }
         std::fs::write(folder.path().join("unins000.exe"), b"").unwrap();
         let target = target_for(&release, Source::Installer, &program, None, "").unwrap();
-        assert_eq!(target.asset().name, "Yapfast-0.4.1-windows-x64-setup.exe");
+        assert_eq!(target.asset().name, "DragCord-0.4.1-windows-x64-setup.exe");
         assert!(
             target
                 .part()
-                .ends_with("yapfast-update/Yapfast-0.4.1-windows-x64-setup.exe")
+                .ends_with("dragcord-update/DragCord-0.4.1-windows-x64-setup.exe")
                 || target
                     .part()
-                    .ends_with(r"yapfast-update\Yapfast-0.4.1-windows-x64-setup.exe")
+                    .ends_with(r"dragcord-update\DragCord-0.4.1-windows-x64-setup.exe")
         );
     }
 
@@ -612,10 +622,10 @@ mod tests {
         let program = folder.path().join("yapfast.exe");
         std::fs::write(folder.path().join("unins000.exe"), b"").unwrap();
         let names = [
-            "Yapfast-0.4.1-full-preview-x86_64.AppImage",
-            "Yapfast-0.4.1-x86_64.AppImage",
-            "Yapfast-0.4.1-full-preview-windows-x64-setup.exe",
-            "Yapfast-0.4.1-windows-x64-setup.exe",
+            "DragCord-0.4.1-full-preview-x86_64.AppImage",
+            "DragCord-0.4.1-x86_64.AppImage",
+            "DragCord-0.4.1-full-preview-windows-x64-setup.exe",
+            "DragCord-0.4.1-windows-x64-setup.exe",
             "SHA256SUMS.txt",
             "SHA256SUMS.txt.minisig",
         ];
@@ -631,19 +641,19 @@ mod tests {
             };
             assert_eq!(
                 file(Source::AppImage, "").unwrap(),
-                "Yapfast-0.4.1-x86_64.AppImage"
+                "DragCord-0.4.1-x86_64.AppImage"
             );
             assert_eq!(
                 file(Source::AppImage, "-full-preview").unwrap(),
-                "Yapfast-0.4.1-full-preview-x86_64.AppImage"
+                "DragCord-0.4.1-full-preview-x86_64.AppImage"
             );
             assert_eq!(
                 file(Source::Installer, "").unwrap(),
-                "Yapfast-0.4.1-windows-x64-setup.exe"
+                "DragCord-0.4.1-windows-x64-setup.exe"
             );
             assert_eq!(
                 file(Source::Installer, "-full-preview").unwrap(),
-                "Yapfast-0.4.1-full-preview-windows-x64-setup.exe"
+                "DragCord-0.4.1-full-preview-windows-x64-setup.exe"
             );
         }
         // The release alone, as every release before the previews.
@@ -699,28 +709,28 @@ mod tests {
     fn sums_are_read_as_sha256sum_writes_them() {
         let hash = "a".repeat(64);
         let text = format!(
-            "{hash}  Yapfast-1.AppImage\n{hash} *binary.exe\nnot a sum line\n{} short\n{} nothex.bin\n",
+            "{hash}  DragCord-1.AppImage\n{hash} *binary.exe\nnot a sum line\n{} short\n{} nothex.bin\n",
             "b".repeat(8),
             "z".repeat(64),
         );
         let sums = parse_sums(&text);
         assert_eq!(sums.len(), 2);
-        assert_eq!(sums["Yapfast-1.AppImage"], hash);
+        assert_eq!(sums["DragCord-1.AppImage"], hash);
         assert_eq!(sums["binary.exe"], hash);
     }
 
     #[test]
     fn the_windows_command_quotes_every_path_and_refuses_odd_ones() {
         let line = windows_command(
-            Path::new(r"C:\Temp\yapfast-update\Setup.exe"),
+            Path::new(r"C:\Temp\dragcord-update\Setup.exe"),
             Path::new(r"C:\Users\Jörg Müller\AppData\Local\Programs\Yapfast\yapfast.exe"),
             &[],
-            Path::new(r"C:\Temp\yapfast-update\Setup.log"),
+            Path::new(r"C:\Temp\dragcord-update\Setup.log"),
         )
         .unwrap();
         assert_eq!(
             line,
-            "start \"\" /wait \"C:\\Temp\\yapfast-update\\Setup.exe\" /SILENT /SUPPRESSMSGBOXES /NORESTART /CLOSEAPPLICATIONS /MERGETASKS=\"!startonsignin\" /LOG=\"C:\\Temp\\yapfast-update\\Setup.log\" & start \"\" \"C:\\Users\\Jörg Müller\\AppData\\Local\\Programs\\Yapfast\\yapfast.exe\" & del /q \"C:\\Temp\\yapfast-update\\Setup.exe\""
+            "start \"\" /wait \"C:\\Temp\\dragcord-update\\Setup.exe\" /SILENT /SUPPRESSMSGBOXES /NORESTART /CLOSEAPPLICATIONS /MERGETASKS=\"!startonsignin\" /LOG=\"C:\\Temp\\dragcord-update\\Setup.log\" & start \"\" \"C:\\Users\\Jörg Müller\\AppData\\Local\\Programs\\Yapfast\\yapfast.exe\" & del /q \"C:\\Temp\\dragcord-update\\Setup.exe\""
         );
         for odd in [r"C:\100%\yapfast.exe", "C:\\a\"b\\yapfast.exe"] {
             assert_eq!(
@@ -813,7 +823,7 @@ mod tests {
         let runtime = BackgroundRuntime::new().unwrap();
         runtime.block_on(async {
             let new = b"#!/bin/sh\nexit 0\n".to_vec();
-            let name = "Yapfast-0.4.1-windows-x64-setup.exe";
+            let name = "DragCord-0.4.1-windows-x64-setup.exe";
             let sums = format!("{}  {name}\n", sha(&new)).into_bytes();
             for (signature, error) in [
                 (Some(b"".to_vec()), "doesn't check out"),
@@ -862,10 +872,10 @@ mod tests {
 
     async fn matching_download(runtime: &BackgroundRuntime) {
         let new = b"#!/bin/sh\nexit 0\n".to_vec();
-        let name = "Yapfast-0.4.1-windows-x64-setup.exe";
+        let name = "DragCord-0.4.1-windows-x64-setup.exe";
         let sums = format!("{}  {name}\n", sha(&new)).into_bytes();
         let base = serve(vec![
-            ("Yapfast-0.4.1-windows-x64-setup.exe", new.clone()),
+            ("DragCord-0.4.1-windows-x64-setup.exe", new.clone()),
             ("SHA256SUMS.txt", sums),
             ("SHA256SUMS.txt.minisig", signed("installer")),
         ]);
@@ -902,11 +912,11 @@ mod tests {
     }
 
     async fn mismatched_download(runtime: &BackgroundRuntime) {
-        let name = "Yapfast-0.4.1-windows-x64-setup.exe";
+        let name = "DragCord-0.4.1-windows-x64-setup.exe";
         let sums = format!("{}  {name}\n", sha(b"what was published")).into_bytes();
         let base = serve(vec![
             (
-                "Yapfast-0.4.1-windows-x64-setup.exe",
+                "DragCord-0.4.1-windows-x64-setup.exe",
                 b"something else".to_vec(),
             ),
             ("SHA256SUMS.txt", sums),
@@ -937,7 +947,7 @@ mod tests {
         assert!(!target.part().exists());
         // A release that publishes no sum for the file isn't trusted either.
         let base = serve(vec![
-            ("Yapfast-0.4.1-windows-x64-setup.exe", b"x".to_vec()),
+            ("DragCord-0.4.1-windows-x64-setup.exe", b"x".to_vec()),
             ("SHA256SUMS.txt", b"".to_vec()),
             ("SHA256SUMS.txt.minisig", signed("empty")),
         ]);
@@ -967,7 +977,7 @@ mod tests {
         if !cfg!(target_arch = "x86_64") {
             return;
         }
-        let name = "Yapfast-0.4.1-x86_64.AppImage";
+        let name = "DragCord-0.4.1-x86_64.AppImage";
         let folder = tempfile::tempdir().unwrap();
         let current = folder.path().join("Yapfast.AppImage");
         std::fs::write(&current, b"old").unwrap();
@@ -977,7 +987,7 @@ mod tests {
         ] {
             let sums = format!("{}  {name}\n", sha(script)).into_bytes();
             let base = serve(vec![
-                ("Yapfast-0.4.1-x86_64.AppImage", script.to_vec()),
+                ("DragCord-0.4.1-x86_64.AppImage", script.to_vec()),
                 ("SHA256SUMS.txt", sums),
                 ("SHA256SUMS.txt.minisig", signed(signature)),
             ]);

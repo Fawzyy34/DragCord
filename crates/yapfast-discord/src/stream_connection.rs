@@ -604,7 +604,7 @@ async fn open(
         Role::Send => send_codecs(&lock(&shared.offers), &[]),
         Role::Receive => receive_codecs(&lock(&shared.offers)),
     };
-    let connection = Connection::open(identity, codecs, known).await?;
+    let connection = Connection::open(identity, codecs, known, false).await?;
     tracing::info!(rtc_server = %identity.server_id, "connected to a Discord stream");
     Ok(connection)
 }

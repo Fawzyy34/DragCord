@@ -98,6 +98,7 @@ pub mod voice;
 pub mod voice_demo;
 #[cfg(feature = "discord")]
 mod voice_message;
+pub mod voice_modules;
 pub mod voice_roster;
 pub mod volume;
 pub mod zoom;
@@ -110,15 +111,28 @@ pub fn init_tls() -> anyhow::Result<()> {
 }
 
 /// The displayed product name.
-pub const DISPLAY_NAME: &str = "Discord(Y)";
+pub const DISPLAY_NAME: &str = "DragCord";
 
-/// The legacy application name and desktop identifier used for stored settings.
-pub const APP_NAME: &str = "Yapfast Enhanced";
-pub const APP_ID: &str = "io.github.yapfast.YapfastEnhanced";
+/// The application name and desktop identifier used for stored settings.
+pub const APP_NAME: &str = "DragCord";
+pub const APP_ID: &str = "io.github.Fawzyy34.DragCord";
 
-/// Where Yapfast Enhanced keeps its sessions and local settings unless given --data-dir.
+/// A portable distribution stores its per-copy data beside its executable.
+pub fn portable_directory() -> Option<std::path::PathBuf> {
+    let executable = std::env::current_exe().ok()?;
+    let directory = executable.parent()?;
+    directory
+        .join("dragcord.portable")
+        .is_file()
+        .then(|| directory.to_owned())
+}
+
+/// Where DragCord keeps its sessions and local settings unless given --data-dir.
 pub fn default_directory() -> anyhow::Result<std::path::PathBuf> {
-    directories::ProjectDirs::from("io.github", "yapfast", APP_NAME)
+    if let Some(directory) = portable_directory() {
+        return Ok(directory.join("data"));
+    }
+    directories::ProjectDirs::from("io.github", "DragCord", APP_NAME)
         .map(|dirs| dirs.data_local_dir().to_owned())
         .context("could not find an application data directory; pass --data-dir")
 }

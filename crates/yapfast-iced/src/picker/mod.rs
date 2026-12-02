@@ -395,6 +395,14 @@ impl Picker {
         Task::batch(tasks)
     }
 
+    fn place_expression_link(&self, link: String, cx: &mut Cx<'_>) -> Task<Message> {
+        if self.target != Target::Composer || !cx.state().can_pick_gifs() {
+            return Task::none();
+        }
+        cx.request(Request::PlaceExpressionLink(link));
+        self.ask_close(cx)
+    }
+
     /// An emoji goes where the picker was opened for, which the root
     /// places, and the picker closes.
     fn place_emoji(&self, key: String, cx: &mut Cx<'_>) -> Task<Message> {
