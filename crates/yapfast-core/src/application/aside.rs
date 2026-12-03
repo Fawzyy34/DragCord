@@ -131,7 +131,13 @@ impl AppState {
             .staged
             .get(room)
             .is_some_and(|staged| !staged.is_empty());
-        self.can_write_in(room) && self.sending.is_none() && (!draft.trim().is_empty() || staged)
+        let expressions = self
+            .expressions
+            .get(room)
+            .is_some_and(|items| !items.is_empty());
+        self.can_write_in(room)
+            && self.sending.is_none()
+            && (!draft.trim().is_empty() || staged || expressions)
     }
 }
 

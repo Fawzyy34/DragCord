@@ -2,9 +2,8 @@
 //! (`desktop.rs`); this asks for a look when the check is turned on, on
 //! Check now, once at start with the check on and every six hours after,
 //! shows what it found, and tells of a newer release once in a
-//! notification that opens About. Nothing installs unless Update and
-//! restart is pressed; once the update is ready, the window ends so `main`
-//! can finish it. It runs with Settings closed; About only shows it
+//! notification that opens About. A manually requested update restarts the
+//! app; an automatic one installs after the window quits normally. It runs with Settings closed; About only shows it
 //! (`settings/updates.rs`).
 
 use std::time::Duration;
@@ -70,12 +69,31 @@ pub fn updates_heard(app: &mut App) -> Task<Message> {
         return Task::none();
     };
     if updates.ready() {
+        if app.auto_update.is_some() {
+            return Task::none();
+        }
         tracing::info!("the update is ready; ending to finish it");
         crate::exit_for(crate::Exit::Update);
         return app.quit();
     }
     let choices = update_choices(app);
-    if app.announce_updates && updates.shown(&choices).status != UpdateStatus::Checking {
+    let shown = updates.shown(&choices);
+    if shown.status == UpdateStatus::Checking {
+        return Task::none();
+    }
+    let prefs = &app.layout.prefs;
+    if prefs.auto_install_updates
+        && prefs.check_for_updates
+        && shown.can_auto_install
+        && shown.status == UpdateStatus::Available
+        && shown.can_install
+        && !shown.installing
+        && app.auto_update.as_deref() != Some(shown.latest.as_str())
+    {
+        app.auto_update = Some(shown.latest);
+        updates.install(&choices);
+    }
+    if app.announce_updates {
         app.announce_updates = false;
         announce_update(app, updates.offered(&choices));
     }
@@ -124,7 +142,13 @@ pub fn update(app: &mut App, event: Event) -> Task<Message> {
             }
         }
         Event::CheckNow => look_for_updates(app, false),
-        Event::Install => updates.install(&choices),
+        Event::Install => {
+            app.auto_update = None;
+            if updates.ready() {
+                return updates_heard(app);
+            }
+            updates.install(&choices);
+        }
         Event::Cancel => updates.cancel(),
         Event::Skip => {
             if let Some(offered) = updates.offered(&choices).filter(|offered| !offered.skipped) {

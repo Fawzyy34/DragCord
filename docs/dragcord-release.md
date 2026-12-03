@@ -1,3 +1,11 @@
+# DragCord 1.0.8
+
+- Preview external emojis and stickers in the composer before sending. Eligible picker items show without locks when their setting is enabled.
+- Continue typing in the open conversation during a temporary Discord outage and retry the gateway connection sooner.
+- Reopen the last channel, conversation or main page for each account.
+- New Windows profiles use the Void theme and the new settings preset. Settings open in French for the France, Belgium and Switzerland regions.
+- Automatically download and verify Windows updates, then install them on quit or restart. The installer and portable ZIP both support this.
+
 # DragCord 1.0.7
 
 - Coalesce preview wake-ups while keeping the newest frame available.

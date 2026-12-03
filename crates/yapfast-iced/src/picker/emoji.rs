@@ -506,15 +506,19 @@ impl Picker {
                 }
                 self.place_emoji(key, cx)
             }
-            Some((Face::Custom(emoji), false)) if cx.layout.prefs.unlock_nitro_emojis => self
-                .place_expression_link(
+            Some((face @ Face::Custom(emoji), false))
+                if self.target == Target::Composer && cx.layout.prefs.unlock_nitro_emojis =>
+            {
+                self.place_expression_link(
                     yapfast_core::yapfast_discord::ready::custom_emoji(
                         &emoji.id,
                         emoji.animated,
                         48,
                     ),
+                    names::title(&face.key()),
                     cx,
-                ),
+                )
+            }
             _ => Task::none(),
         }
     }
@@ -529,7 +533,16 @@ impl Picker {
                 .grid
                 .tiles
                 .iter()
-                .position(|tile| matches!(tile.item, Item::Cell { usable: true, .. }))
+                .position(|tile| match &tile.item {
+                    Item::Cell { face, usable, .. } => {
+                        *usable
+                            || matches!(face, Face::Custom(_))
+                                && picker.target == Target::Composer
+                                && cx.layout.prefs.unlock_nitro_emojis
+                                && cx.state().can_pick_gifs()
+                    }
+                    Item::Heading(_) => false,
+                })
         });
         match first {
             Some(first) if searching => self.emoji_pick(first, cx),
@@ -636,7 +649,12 @@ impl<'a> View<'a> {
                     usable,
                     favorite,
                 } => {
-                    let fade = if *usable { 1.0 } else { 0.4 };
+                    let available = *usable
+                        || matches!(face, Face::Custom(_))
+                            && self.s.target == super::Target::Composer
+                            && self.cx.layout.prefs.unlock_nitro_emojis
+                            && self.cx.state.can_pick_gifs();
+                    let fade = if available { 1.0 } else { 0.4 };
                     // An animated custom emoji plays in its cell, greyed
                     // or not; the rail and the foot show its still.
                     let playing = match face {
@@ -650,7 +668,7 @@ impl<'a> View<'a> {
                         None => self.face_view(tab, face, CELL, GLYPH, fade),
                     };
                     let mut face_shown = stack![shown];
-                    if !usable {
+                    if !available {
                         face_shown = face_shown.push(kit::pinned(
                             self.cx.look.glyph(Icon::Lock, 14, theme.text),
                             Alignment::End,
@@ -662,14 +680,7 @@ impl<'a> View<'a> {
                         .padding(0)
                         .width(CELL)
                         .height(CELL)
-                        .on_press_maybe(
-                            (*usable
-                                || matches!(face, Face::Custom(_))
-                                    && self.s.target == super::Target::Composer
-                                    && self.cx.layout.prefs.unlock_nitro_emojis
-                                    && self.cx.state.can_pick_gifs())
-                            .then_some(Message::Picker(Event::Pick(index))),
-                        )
+                        .on_press_maybe(available.then_some(Message::Picker(Event::Pick(index))))
                         .style(lit_style(None, wash, 6.0));
                     let mut layers = stack![cell];
                     if *favorite || picker.hover == Some(index) {

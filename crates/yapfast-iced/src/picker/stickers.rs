@@ -239,12 +239,13 @@ impl Picker {
             }
             Some(Item::Sticker {
                 picture,
+                name,
                 usable: false,
                 ..
             }) if cx.layout.prefs.unlock_nitro_stickers && shareable_sticker(picture) => {
                 let size = yapfast_core::yapfast_discord::stickers::MESSAGE_SIZE;
                 let path = picture.split('?').next().unwrap_or(picture);
-                self.place_expression_link(format!("{path}?size={size}"), cx)
+                self.place_expression_link(format!("{path}?size={size}"), name.clone(), cx)
             }
             _ => Task::none(),
         }
@@ -259,7 +260,17 @@ impl Picker {
                 .grid
                 .tiles
                 .iter()
-                .position(|tile| matches!(tile.item, Item::Sticker { usable: true, .. }))
+                .position(|tile| match &tile.item {
+                    Item::Sticker {
+                        picture, usable, ..
+                    } => {
+                        *usable
+                            || cx.layout.prefs.unlock_nitro_stickers
+                                && shareable_sticker(picture)
+                                && cx.state().can_pick_gifs()
+                    }
+                    Item::Heading(_) => false,
+                })
         });
         match first {
             Some(first) => self.sticker_pick(first, cx),
@@ -369,7 +380,11 @@ impl<'a> View<'a> {
                                 .bare()
                         )
                     ];
-                    if !usable {
+                    let available = *usable
+                        || self.cx.layout.prefs.unlock_nitro_stickers
+                            && state.can_pick_gifs()
+                            && shareable_sticker(picture);
+                    if !available {
                         // Greyed, as at 40%: the panel's ground over it.
                         let veil = crate::style::faded(theme.raised, 0.6);
                         face = face.push(
@@ -389,13 +404,7 @@ impl<'a> View<'a> {
                         .padding(0)
                         .width(TILE)
                         .height(TILE)
-                        .on_press_maybe(
-                            (*usable
-                                || self.cx.layout.prefs.unlock_nitro_stickers
-                                    && state.can_pick_gifs()
-                                    && shareable_sticker(picture))
-                            .then_some(Message::Picker(Event::Pick(index))),
-                        )
+                        .on_press_maybe(available.then_some(Message::Picker(Event::Pick(index))))
                         .style(lit_style(None, hover, 8.0));
                     let mut layers = stack![tile];
                     if picker.hover == Some(index) {

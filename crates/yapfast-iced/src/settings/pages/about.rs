@@ -99,16 +99,24 @@ impl<'a> Page<'a> {
             .fresh(self.fresh("update-nightlies"))
             .view(self.cx.look),
         );
+        let supports_auto =
+            crate::updates::shown(self.cx.layout).is_some_and(|shown| shown.can_auto_install);
         parts.push(
             switch(
                 self.tr(
                     "Install updates automatically",
                     "Installer automatiquement les mises à jour",
                 ),
-                false,
-                None,
+                prefs.auto_install_updates && supports_auto,
+                (supports_auto && prefs.check_for_updates)
+                    .then(|| pref(Pref::AutoInstallUpdates(!prefs.auto_install_updates))),
             )
-            .description(self.tr("Not available yet.", "Indisponible pour le moment."))
+            .description(if supports_auto {
+                self.tr("Downloads verified updates and installs them when you quit DragCord.",
+                        "Télécharge les mises à jour vérifiées et les installe à la fermeture de DragCord.")
+            } else {
+                self.tr("Requires an updatable Windows package.", "Disponible avec les distributions Windows compatibles.")
+            })
             .view(self.cx.look),
         );
         parts.push(form::heading(theme, self.tr("LINKS", "LIENS")));

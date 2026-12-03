@@ -340,16 +340,34 @@ impl Start<'_> {
 /// starts the program again itself. If it can't run, the old program starts
 /// again, which is what the update promised on failure.
 #[cfg(feature = "desktop")]
-fn finish_update(prepared: update::install::Prepared, arguments: &[String]) -> Result<()> {
+fn finish_update(
+    prepared: update::install::Prepared,
+    arguments: &[String],
+    restart: bool,
+) -> Result<()> {
     use update::install::Prepared;
     match prepared {
-        Prepared::Replaced(program) => relaunch_program(&program, arguments, None, None),
-        Prepared::Installer { installer, program } => {
-            match update::install::run_installer(&installer, &program, arguments) {
+        Prepared::Replaced(program) if restart => relaunch_program(&program, arguments, None, None),
+        Prepared::Replaced(_) => Ok(()),
+        Prepared::Installer {
+            installer,
+            program,
+            portable,
+        } => {
+            match update::install::run_installer(
+                &installer,
+                &program,
+                restart.then_some(arguments),
+                portable,
+            ) {
                 Ok(()) => Ok(()),
                 Err(error) => {
                     tracing::error!(%error, "could not run the installer; starting the old version");
-                    relaunch(arguments, None, None)
+                    if restart {
+                        relaunch(arguments, None, None)
+                    } else {
+                        Ok(())
+                    }
                 }
             }
         }
@@ -467,8 +485,10 @@ fn launch(
     let restart = start.restart_arguments();
     match ran? {
         yapfast_iced::Exit::Closed => Ok(()),
-        yapfast_iced::Exit::Update => match shell.take_prepared() {
-            Some(prepared) => finish_update(prepared, &restart),
+        exit @ (yapfast_iced::Exit::Update | yapfast_iced::Exit::UpdateOnQuit) => match shell
+            .take_prepared()
+        {
+            Some(prepared) => finish_update(prepared, &restart, exit == yapfast_iced::Exit::Update),
             None => Ok(()),
         },
         // The GPU failed before anything opened the link: the next start does.

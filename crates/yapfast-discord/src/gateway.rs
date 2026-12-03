@@ -138,7 +138,7 @@ const RESUME_TRIES: u32 = 3;
 /// A resume that didn't hold waits this long, doubled with each try so far,
 /// and up to this long more, before the next.
 #[cfg(not(test))]
-const RESUME_WAIT: Duration = Duration::from_secs(1);
+const RESUME_WAIT: Duration = Duration::from_millis(250);
 #[cfg(test)]
 const RESUME_WAIT: Duration = Duration::from_millis(10);
 /// How long opening a connection, Discord's HELLO, or sending may take before
@@ -150,7 +150,7 @@ const IO_TIMEOUT: Duration = Duration::from_millis(500);
 
 /// The first wait before connecting again, which doubles with each session
 /// that fails, up to [`LAST_RETRY`].
-const FIRST_RETRY: Duration = Duration::from_secs(2);
+const FIRST_RETRY: Duration = Duration::from_millis(500);
 const LAST_RETRY: Duration = Duration::from_secs(60);
 /// A session up this long counts as working, and the wait starts over.
 const STABLE: Duration = Duration::from_secs(60);
@@ -894,9 +894,16 @@ impl Connection {
                 &original
             };
             self.resumes += 1;
-            match self.reconnect(url, &session_id).await {
-                Ok(()) => return Ok(()),
-                Err(error) => tracing::warn!(%error, "could not resume the gateway session"),
+            let wait = if self.resumes == 1 && primary.as_deref().is_some_and(|url| url != original)
+            {
+                IO_TIMEOUT.min(Duration::from_secs(3))
+            } else {
+                IO_TIMEOUT
+            };
+            match timeout(wait, self.reconnect(url, &session_id)).await {
+                Ok(Ok(())) => return Ok(()),
+                Ok(Err(error)) => tracing::warn!(%error, "could not resume the gateway session"),
+                Err(_) => tracing::warn!("Discord gateway resume timed out"),
             }
         }
     }

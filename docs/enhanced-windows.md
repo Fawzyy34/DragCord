@@ -4,7 +4,11 @@ Run the installer for a per-user installation, or extract the entire portable ZI
 
 Installed copies can check for signed updates in **Settings → About**. Portable copies are updated by replacing the application files while keeping the `data` folder. Uninstall deletes program files and shortcuts and preserves saved settings.
 
-**Settings → Messages** provides independent **Unlock Nitro Emojis** and **Unlock Nitro Stickers** switches. For an eligible locked item, the picker inserts a normal image link into your draft. Animation and display size depend on Discord’s clients. These controls are translated into EN, FR, ES, DE, IT, PT-BR, AR, RU, TR, ZH, JA and KO. In **Settings → Appearance**, French is available for settings navigation and key controls. The rest of the app uses English.
+**Settings → Messages** has separate switches for external emojis and stickers. Eligible items show without a lock and appear in a removable tray under the draft. They go out as image links. Discord's receiving client controls their animation and size. An external Lottie sticker still needs native sending.
+
+**Settings → Appearance** offers English and French. New profiles use French in the Windows regions France, Belgium and Switzerland, and English elsewhere. Your choice is saved.
+
+**Settings → About** can download a verified update automatically. On Windows, the installer and portable ZIP apply it when you quit or restart DragCord. A portable update keeps its adjacent `data` folder.
 
 **Settings → Appearance** offers Onyx and the other DragCord palettes. **Settings → Sounds** defaults to Discord Classic. The sounds download in the background on first use and are cached locally.
 

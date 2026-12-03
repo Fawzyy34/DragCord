@@ -44,7 +44,6 @@ const ANIMATES: [Animate; 3] = [Animate::Focused, Animate::Always, Animate::Neve
 pub enum Pref {
     UnlockNitroEmojis(bool),
     UnlockNitroStickers(bool),
-    ExpressionLanguage(usize),
     FrenchSettings(bool),
     TwelveHour(bool),
     Seconds(bool),
@@ -85,6 +84,7 @@ pub enum Pref {
     HideBlocked(bool),
     CheckUpdates(bool),
     Nightlies(bool),
+    AutoInstallUpdates(bool),
     OpenOnStartup(bool),
     StartMinimized(bool),
     DiscordLinks(bool),
@@ -190,10 +190,6 @@ impl Settings {
             Pref::FrenchSettings(on) => {
                 prefs.french_settings = on;
                 cx.keep("french_settings", on);
-            }
-            Pref::ExpressionLanguage(index) => {
-                prefs.expression_language = index;
-                cx.keep("expression_language", index);
             }
             Pref::TwelveHour(on) => {
                 prefs.twelve_hour_clock = on;
@@ -396,6 +392,13 @@ impl Settings {
             Pref::Nightlies(on) => {
                 prefs.update_nightlies = on;
                 cx.keep("update_nightlies", on);
+            }
+            Pref::AutoInstallUpdates(on) => {
+                prefs.auto_install_updates = on;
+                cx.keep("auto_install_updates", on);
+                if on {
+                    cx.request(Request::LookForUpdates(true));
+                }
             }
             Pref::OpenOnStartup(on) => {
                 set_autostart(match on {

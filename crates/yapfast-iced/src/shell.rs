@@ -895,13 +895,39 @@ impl App {
     }
 
     pub fn restart(&mut self) -> Task<Message> {
-        crate::exit_for(crate::Exit::Restart);
-        self.quit()
+        let exit = if self.automatic_update_ready() {
+            crate::Exit::Update
+        } else {
+            crate::Exit::Restart
+        };
+        self.shell.tray = None;
+        crate::exit_for(exit);
+        iced::exit()
+    }
+
+    fn automatic_update_ready(&self) -> bool {
+        let prefs = &self.layout.prefs;
+        let Some(tag) = self
+            .auto_update
+            .as_deref()
+            .filter(|_| prefs.auto_install_updates && prefs.check_for_updates)
+        else {
+            return false;
+        };
+        crate::desktop::desktop().updates().is_some_and(|updates| {
+            updates.ready()
+                && updates
+                    .offered(&crate::updates::choices(&self.layout))
+                    .is_some_and(|offered| !offered.skipped && offered.tag == tag)
+        })
     }
 
     /// Ends Yapfast: the icon goes first, rather than when the desktop next
     /// looks at it.
     pub fn quit(&mut self) -> Task<Message> {
+        if self.automatic_update_ready() {
+            crate::exit_for(crate::Exit::UpdateOnQuit);
+        }
         self.shell.tray = None;
         iced::exit()
     }

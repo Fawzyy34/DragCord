@@ -249,6 +249,7 @@ impl App {
         {
             crate::window_bar::inbox_sync(self);
         }
+        self.restore_or_keep_page();
         let state = self.client.state();
         // The DM search's filter is the DM home's: it goes as the rail
         // goes to a server, or back home.
@@ -452,6 +453,53 @@ impl App {
         tasks.push(self.follow_backend());
         tasks.push(crate::timeline::clocks::arm_clocks(self));
         Task::batch(tasks)
+    }
+
+    fn restore_or_keep_page(&mut self) {
+        use yapfast_core::application::{Action, DmScreen, HistoryPlace};
+        let state = self.client.state();
+        let Some(account) = state.discord_user.as_ref().filter(|_| !state.preview) else {
+            self.restored_account = None;
+            return;
+        };
+        if !state.discord_online {
+            return;
+        }
+        let account = account.clone();
+        let first = self.restored_account.as_ref() != Some(&account);
+        if first {
+            self.restored_account = Some(account.clone());
+            if matches!(
+                state.place(),
+                None | Some(HistoryPlace::Dm(DmScreen::Friends))
+            ) && let Some(saved) = self.layout.last_pages.get(&account).cloned()
+                && state.place_exists(&saved.place)
+            {
+                match saved.place {
+                    HistoryPlace::Room(id) if saved.voice_chat => {
+                        self.client.dispatch(Action::OpenChat(id))
+                    }
+                    HistoryPlace::Room(id) => self.client.dispatch(Action::Open(id)),
+                    HistoryPlace::Dm(page) => self.client.dispatch(Action::OpenDmScreen(page)),
+                    HistoryPlace::Browse(server) => {
+                        self.client
+                            .dispatch(Action::Navigate(Navigation::Server(server)));
+                        self.client.dispatch(Action::BrowseChannels);
+                    }
+                }
+            }
+        }
+        let state = self.client.state();
+        if let Some(place) = state.place() {
+            let page = crate::layout::LastPage {
+                place,
+                voice_chat: state.voice_chat,
+            };
+            if self.layout.last_pages.get(&account) != Some(&page) {
+                self.layout.last_pages.insert(account, page);
+                crate::layout::store(self.client.root(), "last_pages", &self.layout.last_pages);
+            }
+        }
     }
 
     /// A backend started (signing in, linking Discord, a saved session) or
@@ -859,6 +907,9 @@ impl App {
                 urls.push(url.to_owned());
             }
         };
+        for expression in state.expressions() {
+            want(Some(&expression.url));
+        }
         for item in &self.rail.items {
             want(item.icon.as_deref());
             if let Some(crate::pictures::GroupIcon::Pair(pair)) = &item.group_icon {

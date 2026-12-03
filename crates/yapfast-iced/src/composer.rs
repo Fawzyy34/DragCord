@@ -39,6 +39,7 @@ pub const BAR: f32 = 36.0;
 /// The composer's least height (`ClientStyle.composer-height`), the room
 /// over and under its text, beside it, and under its buttons.
 pub const HEIGHT: f32 = 58.0;
+const EXPRESSION_TRAY: f32 = 68.0;
 pub const PAD: f32 = 17.0;
 pub const GUTTER: f32 = 8.0;
 pub const BUTTON_INSET: f32 = 13.0;
@@ -103,6 +104,7 @@ pub enum Event {
     Dismiss(String),
     /// Files to go with the message.
     Uploads(crate::uploads::Event),
+    RemoveExpression(usize),
     /// An app command's pill clicked: its option, or a file option's file;
     /// the file chosen.
     CommandOption(usize),
@@ -164,7 +166,7 @@ pub fn reply_bar_info(compose: Option<&Compose>) -> Option<ReplyBar<'_>> {
 /// The top of the composer's buttons, which stay on its last line:
 /// the expression picker opens 8 px over them.
 pub fn composer_buttons_top(app: &App) -> f32 {
-    app.window.height - GUTTER - BUTTON_INSET - 32.0
+    app.window.height - GUTTER - BUTTON_INSET - 32.0 - expression_tray_height(app)
 }
 
 pub fn composer_top(app: &App) -> f32 {
@@ -174,7 +176,19 @@ pub fn composer_top(app: &App) -> f32 {
     } else {
         crate::uploads::TRAY
     };
-    app.window.height - foot - app.composer.draft.height().max(HEIGHT) - tray
+    app.window.height
+        - foot
+        - app.composer.draft.height().max(HEIGHT)
+        - tray
+        - expression_tray_height(app)
+}
+
+fn expression_tray_height(app: &App) -> f32 {
+    if app.client.state().expressions().is_empty() {
+        0.0
+    } else {
+        EXPRESSION_TRAY
+    }
 }
 
 pub fn update(app: &mut App, event: Event) -> Task<Message> {
@@ -232,6 +246,10 @@ pub fn update(app: &mut App, event: Event) -> Task<Message> {
             app.sync()
         }
         Event::Uploads(event) => crate::uploads::update(app, event),
+        Event::RemoveExpression(index) => {
+            app.client.dispatch(Action::RemoveExpression(index));
+            refocus(app)
+        }
         Event::CommandOption(index) => {
             Task::batch([crate::commands::focus_option(app, index), refocus(app)])
         }
@@ -610,7 +628,7 @@ fn plus(app: &mut App) -> Task<Message> {
 /// Enter: the draft sent. The core empties the draft once the message is
 /// sent; `sync` follows it.
 fn send(app: &mut App) -> Task<Message> {
-    if app.client.state().selected.is_none() {
+    if !app.client.state().can_write() {
         return Task::none();
     }
     if let Some(task) = crate::commands::command_enter(app) {
@@ -748,7 +766,7 @@ pub fn composer_look(ctx: crate::ctx::Ctx<'_>) -> Look {
         && state.shows_text()
         && room.is_some_and(|room| {
             if discord {
-                state.writable(room)
+                room.has_text() && !room.locked && !room.read_only && !room.request
             } else {
                 state.preview || room.encrypted
             }
@@ -1225,6 +1243,10 @@ fn composer_box<'a>(ctx: crate::ctx::Ctx<'a>, look: &Look) -> Element<'a, Messag
     if let Some(tray) = crate::uploads::tray(ctx) {
         inside = inside.push(tray);
     }
+    let mut line = column![line];
+    if let Some(previews) = expression_tray(ctx) {
+        line = line.push(previews);
+    }
     // A theme's composer art lies over the field's ground, under its
     // words and buttons, as in Slint; a glass composer's field is the
     // glass (the blur under the theme's ground) rather than a solid ground.
@@ -1285,6 +1307,46 @@ fn composer_box<'a>(ctx: crate::ctx::Ctx<'a>, look: &Look) -> Element<'a, Messag
 
 /// The bar over the field while replying: who to, the mention's toggle,
 /// and the cancel.
+fn expression_tray(ctx: crate::ctx::Ctx<'_>) -> Option<Element<'_, Message>> {
+    let expressions = ctx.state.expressions();
+    if expressions.is_empty() {
+        return None;
+    }
+    let theme = ctx.look.theme;
+    let sending = ctx.state.sending.is_some() && ctx.state.sending == ctx.state.selected;
+    let tiles = expressions
+        .iter()
+        .enumerate()
+        .fold(row![].spacing(8), |tiles, (index, item)| {
+            let side = 48;
+            let preview: Element<'_, Message> = match ctx.picture(&item.url, side, side, false) {
+                Some(handle) => crate::widgets::Pic::square(handle, side as f32).into(),
+                None => ctx.look.glyph(Icon::Smile, 26, theme.muted).into(),
+            };
+            let remove = button(ctx.look.glyph(Icon::X, 14, theme.text))
+                .padding(3)
+                .on_press_maybe(
+                    (!sending).then_some(Message::Write(Event::RemoveExpression(index))),
+                );
+            let tile = row![container(preview).center(side as f32), remove]
+                .align_y(Alignment::Center)
+                .spacing(2);
+            tiles.push(tooltip(
+                tile,
+                text(item.name.as_str()).size(12),
+                tooltip::Position::Top,
+            ))
+        });
+    Some(
+        crate::widgets::scroll_view(container(tiles).padding(Padding::ZERO.left(12).right(12)))
+            .across()
+            .width(Length::Fill)
+            .height(EXPRESSION_TRAY)
+            .style(crate::style::scrollbar(theme))
+            .into(),
+    )
+}
+
 fn reply_bar<'a>(ctx: crate::ctx::Ctx<'a>, reply: ReplyBar<'a>) -> Element<'a, Message> {
     reply_bar_for(
         ctx,

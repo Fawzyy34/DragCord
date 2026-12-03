@@ -82,6 +82,7 @@ pub struct App {
     /// A look at the releases nobody asked for is under way, whose newer
     /// release a notification tells of (`settings/updates.rs`).
     pub announce_updates: bool,
+    pub auto_update: Option<String>,
     /// What lives only as long as the window, torn down with it.
     pub win: Window,
     /// What's under the pointer, part by part.
@@ -105,6 +106,7 @@ pub struct App {
     pub sidebar: crate::sidebar::Sidebar,
     pub roster: crate::members::Roster,
     pub selected: Option<String>,
+    pub(crate) restored_account: Option<String>,
     /// What the rail, the sidebar, the header and the history's edge were
     /// made from last ([`crate::sync::lists_key`]); none to make them again.
     pub lists_shown: Option<u64>,
@@ -277,7 +279,11 @@ impl App {
         #[cfg(test)]
         yapfast_core::silence_audio();
         let (width, height) = (size.0 as f32, size.1 as f32);
-        let layout = crate::layout::Layout::open(client.root(), &crate::build().version);
+        let layout = crate::layout::Layout::open(
+            client.root(),
+            &crate::build().version,
+            client.state().preview,
+        );
         let themes = Themes::at_start(client.root(), &layout, size);
         let shown = themes.shown();
         let see = layout.see_through.with_theme(themes.window(&shown.id));
@@ -327,6 +333,7 @@ impl App {
             mentions_seen: Default::default(),
             bar_drag: Default::default(),
             announce_updates: false,
+            auto_update: None,
             win: Window::new(crate::pictures::Pictures::new(fitter), theme_icons),
             pointed: Pointed::default(),
             layout,
@@ -339,6 +346,7 @@ impl App {
             sidebar: crate::sidebar::Sidebar::new(height),
             roster: crate::members::Roster::new(height),
             selected: None,
+            restored_account: None,
             lists_shown: None,
             server: false,
             in_server: false,

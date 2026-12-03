@@ -161,7 +161,6 @@ pub enum Request {
     /// setting.
     Restart,
     /// An emoji picked, for where the picker was opened for.
-    PlaceExpressionLink(String),
     PlaceEmoji {
         target: crate::picker::Target,
         key: String,

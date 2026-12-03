@@ -1429,23 +1429,28 @@ async fn follows_the_call_across_rooms_and_clients() {
     };
     let create_room = voice_channel(&discord.snapshots().borrow(), "Create Room").unwrap();
     discord.join(&guild, &create_room).await.unwrap();
-    let room = live_where(&mut live, |event| match event {
-        Live::VoiceChannel {
+    // A changed voice session is provisional until the server assignment.
+    let (room, session) = live_where(&mut live, |event| match event {
+        Live::VoiceElsewhere {
             guild: moved,
             channel,
-        } if moved == guild && channel != lounge && channel != create_room => Some(channel),
+            session_id: Some(session),
+        } if moved == guild && channel != lounge && channel != create_room => {
+            Some((channel, session))
+        }
         _ => None,
     })
     .await;
     let moved = live_where(&mut live, |event| match event {
         Live::VoiceMoved {
             guild: moved,
+            channel,
             server,
-            ..
-        } if moved == guild => Some(server),
+        } if moved == guild && channel == room => Some(server),
         _ => None,
     })
     .await;
+    assert_eq!(moved.session_id, session);
     assert_eq!(moved.token, "fake-voice-token-moved");
     let made = snapshot_where(&discord, |snapshot| {
         voice_channel(snapshot, "Alice's room").is_some()

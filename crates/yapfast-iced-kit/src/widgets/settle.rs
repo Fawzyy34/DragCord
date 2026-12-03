@@ -113,21 +113,30 @@ impl<M: Clone + 'static> Hooks<M> for Settle<M> {
         shell.input_method_mut().merge(inner.input_method());
         drop(inner);
         let now = Instant::now();
-        for message in said {
-            let Some(seen) = (self.pick)(&message).map(Seen::of) else {
-                shell.publish(message);
-                continue;
-            };
-            let due = state.last.is_none_or(|(last, when)| {
-                seen.matters(&last) || now.duration_since(when) >= SETTLE_WAIT
-            });
+        // Row measurements can be published before the scrollable reports
+        // its offset for the same frame. Give the app the new offset first.
+        let has_child_updates = said.iter().any(|message| (self.pick)(message).is_none());
+        for message in said.iter().filter(|message| (self.pick)(message).is_some()) {
+            let seen = Seen::of((self.pick)(message).expect("scroll report"));
+            let due = has_child_updates
+                || state.last.is_none_or(|(last, when)| {
+                    seen.matters(&last) || now.duration_since(when) >= SETTLE_WAIT
+                });
             if due {
                 state.last = Some((seen, now));
                 state.held = None;
-                shell.publish(message);
+                shell.publish(message.clone());
             } else {
-                state.held = Some(message);
+                state.held = Some(message.clone());
                 shell.request_redraw_at(now + SETTLE_WAIT);
+            }
+        }
+        if has_child_updates {
+            for message in said
+                .into_iter()
+                .filter(|message| (self.pick)(message).is_none())
+            {
+                shell.publish(message);
             }
         }
         // The list stopped: the last report held back goes on.

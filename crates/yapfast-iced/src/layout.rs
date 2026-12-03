@@ -156,6 +156,7 @@ pub struct Layout {
     /// Each server's channel last open, by server id, which a click on the
     /// server opens again.
     pub channels: HashMap<String, String>,
+    pub last_pages: HashMap<String, LastPage>,
     /// How often this device added each reaction, for the ones offered
     /// first; the stickers it sent, for Frequently Used, and those it
     /// keeps, for Favorites.
@@ -250,6 +251,12 @@ impl KeptSticker {
     }
 }
 
+#[derive(Clone, Debug, PartialEq, Eq, serde::Deserialize, serde::Serialize)]
+pub struct LastPage {
+    pub place: yapfast_core::application::HistoryPlace,
+    pub voice_chat: bool,
+}
+
 /// Settings' pages besides Voice's, each under its key in `layout.json`:
 /// `None` is the default, which for most switches is on.
 #[derive(Default, serde::Deserialize)]
@@ -257,7 +264,6 @@ impl KeptSticker {
 pub struct Prefs {
     pub unlock_nitro_emojis: bool,
     pub unlock_nitro_stickers: bool,
-    pub expression_language: usize,
     pub french_settings: bool,
 
     /// Messages: the clock, its seconds, the date's order (an index into
@@ -339,6 +345,7 @@ pub struct Prefs {
     /// skipped, and the last told of in a notification.
     pub check_for_updates: bool,
     pub update_nightlies: bool,
+    pub auto_install_updates: bool,
     pub skipped_update: Option<String>,
     pub announced_update: Option<String>,
 }
@@ -929,9 +936,16 @@ impl Layout {
     /// Reads `layout.json` as the window opens: a fresh install keeps the
     /// version it has met, so no setting there now is NEW to it, and an
     /// older layout without one has met the release before NEW tags.
-    pub fn open(root: &Path, running: &str) -> Self {
+    pub fn open(root: &Path, running: &str, preview: bool) -> Self {
         let fresh = !root.join(LAYOUT).exists();
         let mut layout = Self::read(root);
+        if fresh && !preview {
+            let defaults = fresh_preferences(crate::desktop::desktop().default_region().as_deref());
+            layout = Self::deserialize(&defaults).expect("fresh preferences deserialize");
+            for (key, value) in defaults.as_object().expect("preferences are an object") {
+                store(root, key, value);
+            }
+        }
         if layout.voice.wants_classic() {
             layout.voice.classic_sounds = custom_sounds::load_classic(root).unwrap_or_default();
         }
@@ -946,6 +960,65 @@ impl Layout {
             layout.first_version = Some(first);
         }
         layout
+    }
+}
+
+fn fresh_preferences(region: Option<&str>) -> serde_json::Value {
+    serde_json::json!({
+        "theme": "void",
+        "theme_performance": "light",
+        "unlock_nitro_emojis": true,
+        "unlock_nitro_stickers": true,
+        "french_settings": matches!(region, Some("FR" | "BE" | "CH")),
+        "clock_seconds": true,
+        "developer_mode": true,
+        "dm_search_switcher": true,
+        "reduce_motion": true,
+        "animate": "focused",
+        "deafen_on_join": false,
+        "unmute_on_join": true,
+        "microphone_volume": 150,
+        "speaker_volume": 100,
+        "noise_suppression": "deepfilternet",
+        "noise_strength": "medium",
+        "reduce_room_echo": false,
+        "windows_microphone_effects": false,
+        "discord_voice_qos": false,
+        "gpu_encoding": false,
+        "discord_classic": true,
+        "sound_volume": 100,
+        "voice_modules": {
+            "bitrate_kbps": 128, "boost_db": 0.0, "constant_bitrate": false,
+            "raw": false, "stereo": false
+        },
+        "check_for_updates": true,
+        "update_nightlies": true
+    })
+}
+
+#[test]
+fn fresh_preferences_use_the_region_and_saved_choices_win() {
+    for region in [
+        Some("FR"),
+        Some("BE"),
+        Some("CH"),
+        Some("CA"),
+        Some("US"),
+        None,
+    ] {
+        let mut defaults = fresh_preferences(region);
+        let fresh = Layout::deserialize(&defaults).unwrap();
+        assert_eq!(
+            fresh.prefs.french_settings,
+            matches!(region, Some("FR" | "BE" | "CH"))
+        );
+        assert!(fresh.prefs.unlock_nitro_emojis && fresh.prefs.unlock_nitro_stickers);
+        assert_eq!(fresh.voice.microphone_volume, Some(150));
+        assert_eq!(fresh.theme.as_deref(), Some("void"));
+        defaults["french_settings"] = serde_json::json!(false);
+        defaults["unlock_nitro_emojis"] = serde_json::json!(false);
+        let existing = Layout::deserialize(&defaults).unwrap();
+        assert!(!existing.prefs.french_settings && !existing.prefs.unlock_nitro_emojis);
     }
 }
 

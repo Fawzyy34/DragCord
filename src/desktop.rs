@@ -415,6 +415,25 @@ impl yapfast_iced::Desktop for Shell {
         keybinds::window_key(scancode, pressed);
     }
 
+    fn default_region(&self) -> Option<String> {
+        #[cfg(windows)]
+        {
+            use windows_sys::Win32::Globalization::GetUserDefaultGeoName;
+            let mut region = [0u16; 8];
+            // The local country code is null-terminated and the buffer is writable.
+            let written = unsafe { GetUserDefaultGeoName(region.as_mut_ptr(), 8) };
+            (written > 1).then(|| String::from_utf16_lossy(&region[..written as usize - 1]))
+        }
+        #[cfg(not(windows))]
+        {
+            let locale = ["LC_ALL", "LC_MESSAGES", "LANG"]
+                .into_iter()
+                .find_map(|key| std::env::var(key).ok().filter(|value| !value.is_empty()))?;
+            let (_, region) = locale.split(['.', '@']).next()?.rsplit_once(['_', '-'])?;
+            (region.len() == 2).then(|| region.to_ascii_uppercase())
+        }
+    }
+
     fn updates(&self) -> Option<&dyn yapfast_iced::Updates> {
         Some(self)
     }
@@ -558,6 +577,7 @@ impl yapfast_iced::Updates for Shell {
             manager: update::source().manager().unwrap_or_default().to_owned(),
             install_error: updating.install_error.clone(),
             installing: updating.installing.is_some() || updating.prepared.is_some(),
+            can_auto_install: install::auto_install_supported(),
             ..UpdatesShown::default()
         };
         shown.status = match &updating.found {
@@ -598,7 +618,8 @@ impl yapfast_iced::Updates for Shell {
             };
             shown.can_cancel = matches!(stage, Stage::Starting | Stage::Downloading);
         } else if updating.prepared.is_some() {
-            (shown.install_text, shown.install_progress) = ("Restarting…".to_owned(), 1.0);
+            (shown.install_text, shown.install_progress) =
+                ("Update verified. Ready to install.".to_owned(), 1.0);
         }
         shown
     }
@@ -632,8 +653,10 @@ impl yapfast_iced::Updates for Shell {
             return;
         };
         updating.install_error.clear();
-        let started = install::target(&release)
-            .and_then(|target| update::client().map(|client| (target, client)));
+        let started = install::target(&release).and_then(|target| {
+            update::client()
+                .and_then(|client| target.private_download().map(|target| (target, client)))
+        });
         let (target, client) = match started {
             Ok(started) => started,
             Err(why) => {

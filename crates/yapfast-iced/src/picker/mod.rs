@@ -395,11 +395,13 @@ impl Picker {
         Task::batch(tasks)
     }
 
-    fn place_expression_link(&self, link: String, cx: &mut Cx<'_>) -> Task<Message> {
+    fn place_expression_link(&self, url: String, name: String, cx: &mut Cx<'_>) -> Task<Message> {
         if self.target != Target::Composer || !cx.state().can_pick_gifs() {
             return Task::none();
         }
-        cx.request(Request::PlaceExpressionLink(link));
+        cx.dispatch(Action::StageExpression(
+            yapfast_core::application::DraftExpression { url, name },
+        ));
         self.ask_close(cx)
     }
 

@@ -120,6 +120,7 @@ pub use threads::{
 };
 
 use calls::call_sounds;
+pub use compose::DraftExpression;
 use compose::has_markdown;
 use preview::{preview_members, sample_actions};
 use profiles::{dm_profile, keep_board, names_games, same_board};
@@ -490,7 +491,8 @@ pub enum ProfileTab {
 }
 
 /// A screen the top of the DM list opens in place of a conversation.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Deserialize, serde::Serialize)]
+#[serde(rename_all = "snake_case")]
 pub enum DmScreen {
     /// The Discord friends list.
     Friends,
@@ -501,7 +503,8 @@ pub enum DmScreen {
 /// Somewhere the main area shows, which the title bar's back and forward
 /// arrows return to. Settings are not one: they open over the window, as in
 /// Discord's client.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Deserialize, serde::Serialize)]
+#[serde(rename_all = "snake_case")]
 pub enum HistoryPlace {
     /// A conversation, by its room id.
     Room(String),
@@ -921,6 +924,7 @@ pub struct AppState {
     edit: Option<Editing>,
     /// Files waiting in each room's composer for the next message.
     staged: HashMap<String, Vec<chat::Staged>>,
+    expressions: HashMap<String, Vec<DraftExpression>>,
 }
 
 impl AppState {
@@ -1559,7 +1563,9 @@ impl AppState {
     pub fn can_send(&self) -> bool {
         self.can_write()
             && self.sending.is_none()
-            && (!self.draft().trim().is_empty() || !self.staged().is_empty())
+            && (!self.draft().trim().is_empty()
+                || !self.staged().is_empty()
+                || !self.expressions().is_empty())
     }
 
     pub fn can_attach(&self) -> bool {
@@ -1908,6 +1914,8 @@ pub enum Action {
     StartDm(Contact),
     CloseNewDm,
     Send,
+    StageExpression(DraftExpression),
+    RemoveExpression(usize),
     Reply(String),
     /// Open this message of this account's for editing in place.
     Edit(String),
@@ -2896,6 +2904,7 @@ pub struct Application {
     sent_draft: Option<String>,
     /// The files sent with it, which leave the composer once sent.
     sent_files: Vec<PathBuf>,
+    sent_expressions: bool,
     /// The message [`Action::Jump`] or [`Action::JumpToUnread`] brings into
     /// view once the timeline has it.
     seeking: Option<Seeking>,
@@ -3870,6 +3879,14 @@ impl Application {
             Action::MentionQuery(query) => self.mention_query(query),
             Action::SetDraft(body) => self.set_draft(body),
             Action::Send => self.send(),
+            Action::StageExpression(expression) => {
+                self.stage_expression(expression);
+                vec![]
+            }
+            Action::RemoveExpression(index) => {
+                self.remove_expression(index);
+                vec![]
+            }
             Action::Reply(item) => self.reply(item),
             Action::Edit(item) => self.begin_edit(item),
             Action::SetEditText(text) => self.set_edit_text(text),
@@ -5477,9 +5494,13 @@ impl Application {
                 }
                 let sent = self.sent_draft.take().unwrap_or(body);
                 let files = std::mem::take(&mut self.sent_files);
+                let expressions = std::mem::take(&mut self.sent_expressions);
                 match result {
                     Ok(()) => {
                         self.slowmode_starts(&room);
+                        if expressions {
+                            self.state.expressions.remove(&room);
+                        }
                         if self.state.drafts.get(&room) == Some(&sent) {
                             self.state.drafts.remove(&room);
                         }

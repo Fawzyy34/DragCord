@@ -247,10 +247,10 @@ page has the rest.
 
 ### Updating itself
 
-Update and restart is shown only when this copy can replace itself, and
-installs only what a person asked for: there is no automatic install, and
-About's "Install updates automatically" switch stays greyed out and off.
-`src/update/install.rs` does the work, for two installs:
+Update and restart is available for copies that can replace themselves.
+On Windows, About can download a verified update automatically and apply it
+on quit or restart while that preference is enabled.
+`src/update/install.rs` handles these distributions:
 
 - **A Linux AppImage** that the person can write to. The release's AppImage
   streams to `.yapfast-update.part` beside the old one, hashed as it arrives.
@@ -272,8 +272,13 @@ About's "Install updates automatically" switch stays greyed out and off.
   or `"` is refused, as `cmd` would read it as more than a name. If `cmd`
   can't start, the old Yapfast starts again.
 
-Everything else is left alone, with the reason on the page: a package manager's
-or Flatpak's copy (it updates it), a portable ZIP or a build of one's own
+- **The DragCord portable ZIP on Windows x64** uses the release's signed
+  installer in portable update mode. The destination requires an existing
+  `dragcord.portable` marker. The installer updates the package in place
+  and skips the uninstaller, shortcuts and registry entries.
+
+The page explains other cases, including a package manager's or Flatpak's
+copy, a custom build,
 (an ARM64 PC has only the ZIP), a release without the file for this install
 (a stable release built without the aarch64 AppImage, say), a release
 without `SHA256SUMS.txt` or its signature, and a folder that can't be written

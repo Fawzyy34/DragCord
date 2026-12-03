@@ -2,7 +2,49 @@
 
 use super::*;
 
+#[derive(Clone, Debug)]
+pub struct DraftExpression {
+    pub url: String,
+    pub name: String,
+}
+
+impl AppState {
+    pub fn expressions(&self) -> &[DraftExpression] {
+        self.selected
+            .as_ref()
+            .and_then(|room| self.expressions.get(room))
+            .map_or(&[], Vec::as_slice)
+    }
+}
+
 impl Application {
+    pub(super) fn stage_expression(&mut self, expression: DraftExpression) {
+        if let Some(room) = self.state.selected.as_ref()
+            && self.state.can_pick_gifs()
+            && self.state.sending.as_ref() != Some(room)
+        {
+            let expressions = self.state.expressions.entry(room.clone()).or_default();
+            if expressions.len() < 10 {
+                expressions.push(expression);
+            } else {
+                self.state.notice = Some("Up to 10 emoji and sticker previews per message.".into());
+            }
+        }
+    }
+
+    pub(super) fn remove_expression(&mut self, index: usize) {
+        if let Some(room) = self.state.selected.as_ref()
+            && self.state.sending.as_ref() != Some(room)
+            && let Some(expressions) = self.state.expressions.get_mut(room)
+            && index < expressions.len()
+        {
+            expressions.remove(index);
+            if expressions.is_empty() {
+                self.state.expressions.remove(room);
+            }
+        }
+    }
+
     pub(super) fn edit_last(&mut self) -> Vec<Effect> {
         // Up in an empty option of a command being written, or in the `/`
         // picker, is the command's.
@@ -329,6 +371,7 @@ impl Application {
         let draft = self.state.drafts.insert(room.clone(), text);
         let compose = self.state.compose.remove(&room);
         let staged = self.state.staged.remove(&room);
+        let expressions = self.state.expressions.remove(&room);
         let effects = self.send_in(room.clone());
         match draft {
             Some(draft) => self.state.drafts.insert(room.clone(), draft),
@@ -338,7 +381,10 @@ impl Application {
             self.state.compose.insert(room.clone(), compose);
         }
         if let Some(staged) = staged {
-            self.state.staged.insert(room, staged);
+            self.state.staged.insert(room.clone(), staged);
+        }
+        if let Some(expressions) = expressions {
+            self.state.expressions.insert(room, expressions);
         }
         effects
     }
@@ -359,7 +405,14 @@ impl Application {
             .filter(|_| Network::of(&id) == Network::Discord);
         let silent = silent_text.is_some();
         let text = silent_text.map_or(draft.as_str(), str::trim_start);
-        let body = self.outgoing_body(&id, text, Vec::new());
+        let mut body = self.outgoing_body(&id, text, Vec::new());
+        let expressions = self.state.expressions.get(&id);
+        for expression in expressions.into_iter().flatten() {
+            if !body.is_empty() {
+                body.push('\n');
+            }
+            body.push_str(&expression.url);
+        }
         if body.len() > chat::MAX_MESSAGE_BYTES {
             self.state.notice = Some("Keep messages under 16 KB.".into());
             return vec![];
@@ -407,6 +460,7 @@ impl Application {
             }));
             self.state.messages = Arc::new(messages.clone());
             self.state.drafts.remove(&id);
+            self.state.expressions.remove(&id);
             self.state.compose.remove(&id);
             return vec![];
         }
@@ -435,6 +489,7 @@ impl Application {
         self.state.notice = None;
         self.state.mention_query = None;
         self.sent_draft = Some(draft);
+        self.sent_expressions = expressions.is_some();
         self.sent_files = files.iter().map(|file| file.path.clone()).collect();
         // A message goes after the newest, which show again for it.
         let mut effects = if self.state.selected.as_ref() == Some(&id) {

@@ -15,7 +15,8 @@
 //!   waits, and starts the program again, as a silent Inno Setup run starts
 //!   nothing itself.
 //!
-//! Every other copy (a package manager's, Flatpak, a portable ZIP, a build from
+//! The marked Windows ZIP uses the signed installer in portable update mode.
+//! Every other copy (a package manager's, Flatpak, a build from
 //! source) is left alone, with the reason. A release file is streamed to disk in
 //! chunks, hashed as it arrives, and used only when its SHA-256 matches the sum
 //! the release published and signed; a failure at any step leaves the old program
@@ -47,6 +48,7 @@ pub enum Target {
         asset: Asset,
         program: PathBuf,
         download_dir: PathBuf,
+        portable: bool,
     },
 }
 
@@ -55,6 +57,18 @@ impl Target {
         match self {
             Target::AppImage { asset, .. } | Target::Installer { asset, .. } => asset,
         }
+    }
+
+    /// Each running copy gets its own download, even for the same version.
+    pub fn private_download(mut self) -> Result<Self, String> {
+        if let Target::Installer { download_dir, .. } = &mut self {
+            *download_dir = tempfile::Builder::new()
+                .prefix("dragcord-update-")
+                .tempdir()
+                .map_err(|error| error.to_string())?
+                .keep();
+        }
+        Ok(self)
     }
 
     /// Where the download goes until it is checked: beside the AppImage, so the
@@ -118,8 +132,10 @@ pub fn target_for(
     let suffix = match source {
         Source::AppImage if cfg!(target_arch = "x86_64") => "-x86_64.AppImage",
         Source::AppImage if cfg!(target_arch = "aarch64") => "-aarch64.AppImage",
-        Source::Installer if cfg!(target_arch = "x86_64") => "-windows-x64-setup.exe",
-        Source::AppImage | Source::Installer => {
+        Source::Installer | Source::Portable if cfg!(target_arch = "x86_64") => {
+            "-windows-x64-setup.exe"
+        }
+        Source::AppImage | Source::Installer | Source::Portable => {
             return Err("There's no download for your system yet.".into());
         }
         Source::Manager(name) => return Err(format!("{name} updates this copy.")),
@@ -136,7 +152,9 @@ pub fn target_for(
             asset.name.starts_with("DragCord-") && of_flavour(&asset.name, suffix, flavour)
         })
         .ok_or_else(|| match source {
-            Source::Installer => "There's no Windows installer for this version yet.".to_owned(),
+            Source::Installer | Source::Portable => {
+                "There's no Windows installer for this version yet.".to_owned()
+            }
             _ => "There's no AppImage for this version yet.".to_owned(),
         })?
         .clone();
@@ -162,6 +180,7 @@ pub fn target_for(
                 asset,
                 program: program.to_path_buf(),
                 download_dir: std::env::temp_dir().join("dragcord-update"),
+                portable: source == Source::Portable,
             })
         }
     }
@@ -172,18 +191,36 @@ pub fn target(release: &Release) -> Result<Target, String> {
     super::RELEASES.ok_or(super::MANUAL_UPDATE)?;
     let program = std::env::current_exe().map_err(|error| error.to_string())?;
     let appimage = std::env::var_os("APPIMAGE").map(PathBuf::from);
-    let mut source = super::source();
-    // An install the person put in a folder of their choosing is still the
-    // installer's, which its uninstaller beside the program shows.
-    if cfg!(windows)
-        && source == Source::Other
-        && program
-            .parent()
-            .is_some_and(|folder| folder.join("unins000.exe").is_file())
-    {
-        source = Source::Installer;
+    target_for(
+        release,
+        running_source(&program),
+        &program,
+        appimage.as_deref(),
+        FLAVOUR,
+    )
+}
+
+fn running_source(program: &Path) -> Source {
+    let source = super::source();
+    if cfg!(windows) && !matches!(source, Source::Manager(_)) {
+        if program.with_file_name("dragcord.portable").is_file() {
+            return Source::Portable;
+        }
+        if program.with_file_name("unins000.exe").is_file() {
+            return Source::Installer;
+        }
     }
-    target_for(release, source, &program, appimage.as_deref(), FLAVOUR)
+    source
+}
+
+pub fn auto_install_supported() -> bool {
+    cfg!(windows)
+        && super::RELEASES.is_some()
+        && std::env::current_exe().is_ok_and(|program| match running_source(&program) {
+            Source::Portable => true,
+            Source::Installer => program.with_file_name("unins000.exe").is_file(),
+            _ => false,
+        })
 }
 
 /// Whether a file can be made in `folder`.
@@ -384,6 +421,7 @@ pub enum Prepared {
     Installer {
         installer: PathBuf,
         program: PathBuf,
+        portable: bool,
     },
 }
 
@@ -459,13 +497,19 @@ async fn prepare_in(
                 Err("AppImages are for Linux.".into())
             }
         }
-        Target::Installer { asset, program, .. } => {
+        Target::Installer {
+            asset,
+            program,
+            portable,
+            ..
+        } => {
             let installer = part.with_file_name(&asset.name);
             std::fs::rename(part, &installer).map_err(|error| error.to_string())?;
             progress.stage(Stage::Installing);
             Ok(Prepared::Installer {
                 installer,
                 program: program.clone(),
+                portable: *portable,
             })
         }
     }
@@ -483,37 +527,53 @@ async fn prepare_in(
 pub fn windows_command(
     installer: &Path,
     program: &Path,
-    arguments: &[String],
+    arguments: Option<&[String]>,
     log: &Path,
+    portable: bool,
 ) -> Option<String> {
     let quoted = |path: &Path| {
         let text = path.to_str()?;
         (!text.contains(['"', '%', '\r', '\n'])).then(|| format!("\"{text}\""))
     };
-    let (installer, program, log) = (quoted(installer)?, quoted(program)?, quoted(log)?);
-    let mut program = program;
-    for argument in arguments {
-        let argument = quoted(Path::new(argument))?;
-        program.push(' ');
-        program.push_str(&argument);
+    let (installer, log) = (quoted(installer)?, quoted(log)?);
+    let mut launch = String::new();
+    if let Some(arguments) = arguments {
+        launch = format!(r#" & start "" {}"#, quoted(program)?);
+        for argument in arguments {
+            launch.push(' ');
+            launch.push_str(&quoted(Path::new(argument))?);
+        }
     }
     // Inno Setup's own switches: no pages, no message boxes, no restart, and
     // the running program closed (it has quit already, so it's belt and braces).
     // Skip the startup task so the installer preserves the user's Run entry.
     let log_switch = format!("/LOG={log}");
+    let mode = if portable {
+        format!(
+            "/DRAGCORD-PORTABLE-UPDATE /NOCLOSEAPPLICATIONS /DIR={}",
+            quoted(program.parent()?)?
+        )
+    } else {
+        r#"/CLOSEAPPLICATIONS /MERGETASKS="!startonsignin""#.to_owned()
+    };
     Some(format!(
-        "start \"\" /wait {installer} /SILENT /SUPPRESSMSGBOXES /NORESTART /CLOSEAPPLICATIONS /MERGETASKS=\"!startonsignin\" {log_switch} & start \"\" {program} & del /q {installer}"
+        "start \"\" /wait {installer} /SILENT /SUPPRESSMSGBOXES /NORESTART {mode} {log_switch}{launch} & del /q {installer}"
     ))
 }
 
 /// Runs the installer once Yapfast has quit, then starts the program again.
 /// The caller returns right after, so the files can be replaced.
 #[cfg(windows)]
-pub fn run_installer(installer: &Path, program: &Path, arguments: &[String]) -> Result<(), String> {
+pub fn run_installer(
+    installer: &Path,
+    program: &Path,
+    arguments: Option<&[String]>,
+    portable: bool,
+) -> Result<(), String> {
     use std::os::windows::process::CommandExt;
     const CREATE_NO_WINDOW: u32 = 0x0800_0000;
     let log = installer.with_extension("log");
-    let line = windows_command(installer, program, arguments, &log)
+    let line = windows_command(installer, program, arguments, &log, portable)
         .ok_or("The update's path has a character the installer can't be started with.")?;
     // `/S` makes `cmd` strip the outer quotes only, leaving the inner ones.
     std::process::Command::new("cmd.exe")
@@ -530,7 +590,7 @@ pub fn run_installer(installer: &Path, program: &Path, arguments: &[String]) -> 
 
 /// Only Windows has an installer to run.
 #[cfg(not(windows))]
-pub fn run_installer(_: &Path, _: &Path, _: &[String]) -> Result<(), String> {
+pub fn run_installer(_: &Path, _: &Path, _: Option<&[String]>, _: bool) -> Result<(), String> {
     Err("Installers are for Windows.".into())
 }
 
@@ -746,8 +806,9 @@ mod tests {
         let line = windows_command(
             Path::new(r"C:\Temp\dragcord-update\Setup.exe"),
             Path::new(r"C:\Users\Jörg Müller\AppData\Local\Programs\Yapfast\yapfast.exe"),
-            &[],
+            Some(&[]),
             Path::new(r"C:\Temp\dragcord-update\Setup.log"),
+            false,
         )
         .unwrap();
         assert_eq!(
@@ -756,16 +817,35 @@ mod tests {
         );
         for odd in [r"C:\100%\yapfast.exe", "C:\\a\"b\\yapfast.exe"] {
             assert_eq!(
-                windows_command(Path::new("s.exe"), Path::new(odd), &[], Path::new("s.log")),
+                windows_command(
+                    Path::new("s.exe"),
+                    Path::new(odd),
+                    Some(&[]),
+                    Path::new("s.log"),
+                    false
+                ),
                 None
             );
         }
+        let portable = windows_command(
+            Path::new("s.exe"),
+            Path::new(r"DragCord portable\DragCord.exe"),
+            None,
+            Path::new("s.log"),
+            true,
+        )
+        .unwrap();
+        assert!(portable.contains(
+            r#"/DRAGCORD-PORTABLE-UPDATE /NOCLOSEAPPLICATIONS /DIR="DragCord portable""#
+        ));
+        assert!(!portable.contains(r#" & start "" "#));
         // The arguments the program had come back with it, quoted the same way.
         let line = windows_command(
             Path::new("s.exe"),
             Path::new("y.exe"),
-            &["--data-dir".into(), r"D:\My data".into()],
+            Some(&["--data-dir".into(), r"D:\My data".into()]),
             Path::new("s.log"),
+            false,
         )
         .unwrap();
         assert!(
@@ -776,8 +856,9 @@ mod tests {
             windows_command(
                 Path::new("s.exe"),
                 Path::new("y.exe"),
-                &["100%".into()],
-                Path::new("s.log")
+                Some(&["100%".into()]),
+                Path::new("s.log"),
+                false,
             ),
             None
         );

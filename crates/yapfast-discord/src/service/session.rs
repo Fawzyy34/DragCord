@@ -74,18 +74,16 @@ pub(super) async fn run(
     if let Ok(Some(kept)) = tokio::task::spawn_blocking(crate::cache::build_number).await {
         crate::client::recall_build_number(kept);
     }
-    if crate::client::has_build_number() {
-        let api = shared.api.clone();
-        tokio::spawn(async move { api.learn_build_number().await });
+    let cached = crate::client::has_build_number();
+    let api = shared.api.clone();
+    let mut learn_build = tokio::spawn(async move { api.learn_build_number().await });
+    if !cached {
+        // A slow web page must not hold the first gateway connection.
+        let _ = tokio::time::timeout(std::time::Duration::from_millis(750), &mut learn_build).await;
     }
     loop {
         snapshots.send_modify(|snapshot| Arc::make_mut(snapshot).status = Status::Connecting);
         let connect = async {
-            // Without one kept, the page goes first, so the first identify
-            // says the current build.
-            if !crate::client::has_build_number() {
-                shared.api.learn_build_number().await;
-            }
             let playing = *shared.show_game.borrow();
             let music = shared.music.borrow().clone();
             let music = music.filter(|_| shared.presence["status"] != "invisible");

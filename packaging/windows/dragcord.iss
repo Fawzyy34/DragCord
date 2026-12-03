@@ -33,6 +33,7 @@ VersionInfoVersion={#VersionNumber}
 PrivilegesRequired=lowest
 DefaultDirName={autopf}\DragCord
 DisableProgramGroupPage=yes
+Uninstallable=not PortableUpdate
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 MinVersion=10.0
@@ -67,33 +68,60 @@ Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{
 Source: "{#SourceDir}\*"; Excludes: "dragcord.portable"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [Icons]
-Name: "{autoprograms}\DragCord"; Filename: "{app}\DragCord.exe"
-Name: "{autodesktop}\DragCord"; Filename: "{app}\DragCord.exe"; Tasks: desktopicon
+Name: "{autoprograms}\DragCord"; Filename: "{app}\DragCord.exe"; Check: not PortableUpdate
+Name: "{autodesktop}\DragCord"; Filename: "{app}\DragCord.exe"; Tasks: desktopicon; Check: not PortableUpdate
 
 [Registry]
-Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: string; ValueName: "DragCord"; ValueData: """{app}\DragCord.exe"" --background"; Tasks: startonsignin
+Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: string; ValueName: "DragCord"; ValueData: """{app}\DragCord.exe"" --background"; Tasks: startonsignin; Check: not PortableUpdate
 ; Chosen here, it starts even if Task Manager had turned it off before.
-Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run"; ValueType: none; ValueName: "DragCord"; Flags: deletevalue dontcreatekey; Tasks: startonsignin
+Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run"; ValueType: none; ValueName: "DragCord"; Flags: deletevalue dontcreatekey; Tasks: startonsignin; Check: not PortableUpdate
 ; DragCord's own links open here; claiming Discord's stays the person's choice.
-Root: HKCU; Subkey: "Software\Classes\dragcord"; ValueType: string; ValueName: ""; ValueData: "URL:DragCord Protocol"; Flags: uninsdeletekey
-Root: HKCU; Subkey: "Software\Classes\dragcord"; ValueType: string; ValueName: "URL Protocol"; ValueData: ""; Flags: uninsdeletekey
-Root: HKCU; Subkey: "Software\Classes\dragcord\DefaultIcon"; ValueType: string; ValueName: ""; ValueData: """{app}\DragCord.exe"",0"; Flags: uninsdeletekey
-Root: HKCU; Subkey: "Software\Classes\dragcord\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\DragCord.exe"" --open-link ""%1"""; Flags: uninsdeletekey
+Root: HKCU; Subkey: "Software\Classes\dragcord"; ValueType: string; ValueName: ""; ValueData: "URL:DragCord Protocol"; Flags: uninsdeletekey; Check: not PortableUpdate
+Root: HKCU; Subkey: "Software\Classes\dragcord"; ValueType: string; ValueName: "URL Protocol"; ValueData: ""; Flags: uninsdeletekey; Check: not PortableUpdate
+Root: HKCU; Subkey: "Software\Classes\dragcord\DefaultIcon"; ValueType: string; ValueName: ""; ValueData: """{app}\DragCord.exe"",0"; Flags: uninsdeletekey; Check: not PortableUpdate
+Root: HKCU; Subkey: "Software\Classes\dragcord\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\DragCord.exe"" --open-link ""%1"""; Flags: uninsdeletekey; Check: not PortableUpdate
 ; Settings keeps the app discord:// links opened before claiming them here;
 ; uninstalling gives them back (below) and drops what was kept.
-Root: HKCU; Subkey: "Software\DragCord"; Flags: uninsdeletekeyifempty dontcreatekey
-Root: HKCU; Subkey: "Software\DragCord\DiscordProtocol"; Flags: uninsdeletekey dontcreatekey
+Root: HKCU; Subkey: "Software\DragCord"; Flags: uninsdeletekeyifempty dontcreatekey; Check: not PortableUpdate
+Root: HKCU; Subkey: "Software\DragCord\DiscordProtocol"; Flags: uninsdeletekey dontcreatekey; Check: not PortableUpdate
 ; Each start registers DragCord's name and icon for its notifications
 ; (src/notify.rs); uninstalling forgets them.
-Root: HKCU; Subkey: "Software\Classes\AppUserModelId\io.github.Fawzyy34.DragCord"; Flags: uninsdeletekey dontcreatekey
+Root: HKCU; Subkey: "Software\Classes\AppUserModelId\io.github.Fawzyy34.DragCord"; Flags: uninsdeletekey dontcreatekey; Check: not PortableUpdate
 ; Uninstalling stops starting at sign-in, however it was turned on.
-Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: none; ValueName: "DragCord"; Flags: uninsdeletevalue dontcreatekey
-Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run"; ValueType: none; ValueName: "DragCord"; Flags: uninsdeletevalue dontcreatekey
+Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: none; ValueName: "DragCord"; Flags: uninsdeletevalue dontcreatekey; Check: not PortableUpdate
+Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run"; ValueType: none; ValueName: "DragCord"; Flags: uninsdeletevalue dontcreatekey; Check: not PortableUpdate
 
 [Run]
-Filename: "{app}\DragCord.exe"; Description: "{cm:LaunchProgram,DragCord}"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\DragCord.exe"; Description: "{cm:LaunchProgram,DragCord}"; Flags: nowait postinstall skipifsilent; Check: not PortableUpdate
 
 [UninstallRun]
 ; Before the files go: discord:// links open in the app that had them again,
 ; if Settings claimed them for this DragCord.
 Filename: "{app}\DragCord.exe"; Parameters: "--release-discord-links"; Flags: runhidden waituntilterminated; RunOnceId: "ReleaseDiscordLinks"
+
+[Code]
+function PortableUpdate: Boolean;
+var
+  I: Integer;
+begin
+  Result := False;
+  for I := 1 to ParamCount do
+    if CompareText(ParamStr(I), '/DRAGCORD-PORTABLE-UPDATE') = 0 then
+    begin
+      Result := True;
+      Exit;
+    end;
+end;
+
+function PrepareToInstall(var NeedsRestart: Boolean): String;
+var
+  Destination: String;
+begin
+  Result := '';
+  if PortableUpdate then
+  begin
+    Destination := ExpandConstant('{app}');
+    if not FileExists(AddBackslash(Destination) + 'dragcord.portable') then
+      Result := 'Choose the existing DragCord portable folder.';
+  end;
+end;

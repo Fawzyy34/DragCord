@@ -241,13 +241,6 @@ impl App {
                     }
                     Request::Restart => tasks.push(self.restart()),
                     Request::ReadSystemMotion => tasks.push(crate::shell::read_system_motion()),
-                    Request::PlaceExpressionLink(link) => {
-                        crate::composer::insert(
-                            self,
-                            crate::composer::Writing::Draft,
-                            &format!(" {link} "),
-                        );
-                    }
                     Request::PlaceEmoji { target, key } => {
                         tasks.push(crate::picker::place_emoji(self, target, key));
                     }

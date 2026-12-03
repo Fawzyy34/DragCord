@@ -114,6 +114,7 @@ pub struct UpdatesShown {
     /// A package manager installed this copy, which updates it.
     pub manager: String,
     pub can_install: bool,
+    pub can_auto_install: bool,
     /// What Update and restart will do, or why this copy can't.
     pub install_note: String,
     pub install_error: String,
@@ -321,6 +322,9 @@ pub trait Desktop: Send + Sync {
         None
     }
     /// Gives back memory freed with the window.
+    fn default_region(&self) -> Option<String> {
+        None
+    }
     fn release_memory(&self) {}
     fn updates(&self) -> Option<&dyn Updates> {
         None

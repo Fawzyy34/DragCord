@@ -434,15 +434,19 @@ mod tests {
         assert!(
             plain
                 .pixels
-                .chunks_exact(4)
-                .any(|pixel| pixel == [r, g, b, 255])
+                .as_chunks::<4>()
+                .0
+                .iter()
+                .any(|pixel| *pixel == [r, g, b, 255])
         );
         let unread = artwork.tray(64, true).unwrap();
         assert!(
             unread
                 .pixels
-                .chunks_exact(4)
-                .any(|pixel| pixel == [0xf0, 0x54, 0x5e, 255])
+                .as_chunks::<4>()
+                .0
+                .iter()
+                .any(|pixel| *pixel == [0xf0, 0x54, 0x5e, 255])
         );
         assert_ne!(plain.pixels, unread.pixels);
     }

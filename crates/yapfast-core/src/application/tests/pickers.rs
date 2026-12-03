@@ -1274,3 +1274,57 @@ fn a_sticker_star_is_the_discord_accounts_and_stops_at_its_limit() {
     assert!(app.state.notice.is_some());
     assert!(!app.state.stickers.is_favorite_sticker("7"));
 }
+
+#[cfg(feature = "discord")]
+#[test]
+fn expression_previews_send_as_image_links_and_survive_a_failed_send() {
+    use yapfast_discord::ready::{Channel, Server};
+    let mut app = connected();
+    app.apply(discord_event(yapfast_discord::service::Snapshot {
+        status: yapfast_discord::service::Status::Online,
+        servers: vec![MarkedServer::from(Server {
+            id: "10".into(),
+            name: "Test".into(),
+            text_channels: vec![Channel {
+                id: "21".into(),
+                name: "general".into(),
+                ..Default::default()
+            }],
+            ..Default::default()
+        })],
+        ..Default::default()
+    }));
+    app.dispatch(Action::Navigate(Navigation::Server("discord:10".into())));
+    app.dispatch(Action::SelectRoom("discord:10:21".into()));
+    app.apply(Event::Timeline {
+        room: "discord:10:21".into(),
+        messages: timeline(vec![]),
+    });
+    let url = yapfast_discord::ready::custom_emoji("5", false, 48);
+    app.dispatch(Action::StageExpression(DraftExpression {
+        url: url.clone(),
+        name: "party".into(),
+    }));
+    assert!(app.state.draft().is_empty());
+    assert!(app.state.can_send());
+    let send = |app: &mut Application| {
+        let Command::Send { body, .. } = send_command(app.dispatch(Action::Send)) else {
+            unreachable!();
+        };
+        assert_eq!(body, url);
+    };
+    send(&mut app);
+    app.apply(Event::SendResult {
+        room: "discord:10:21".into(),
+        body: url.clone(),
+        result: Err("offline"),
+    });
+    assert_eq!(app.state.expressions()[0].url, url);
+    send(&mut app);
+    app.apply(Event::SendResult {
+        room: "discord:10:21".into(),
+        body: url.clone(),
+        result: Ok(()),
+    });
+    assert!(app.state.expressions().is_empty());
+}

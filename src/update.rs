@@ -377,6 +377,8 @@ pub enum Source {
     AppImage,
     /// Windows' installer, whose newer installer replaces the program.
     Installer,
+    /// A marked portable Windows distribution.
+    Portable,
     /// A package manager owns the files, and updates them: its name.
     Manager(&'static str),
     /// A folder the person unpacked, or a build of their own.

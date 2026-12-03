@@ -202,6 +202,7 @@ pub enum Exit {
     Closed,
     /// An update was downloaded and checked; `main` finishes it.
     Update,
+    UpdateOnQuit,
     /// Restart Yapfast, in Settings for the GPU setting or in the tray:
     /// `main` starts Yapfast again, which follows the setting.
     Restart,
