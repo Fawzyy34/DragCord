@@ -5,7 +5,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-#include "libavcodec/avcodec.h"
+#include "stream_packet.h"
 #include "vpx/vp8dx.h"
 #include "vpx/vpx_decoder.h"
 
@@ -21,8 +21,6 @@ struct yapfast_decoder {
   AVCodecContext *context;
   AVPacket *packet;
   AVFrame *frame;
-  unsigned char *padded;
-  size_t padded_size;
 };
 
 struct yapfast_picture {
@@ -44,7 +42,6 @@ void yapfast_decoder_free(struct yapfast_decoder *decoder) {
     avcodec_free_context(&decoder->context);
     av_packet_free(&decoder->packet);
     av_frame_free(&decoder->frame);
-    free(decoder->padded);
   }
   free(decoder);
 }
@@ -106,18 +103,7 @@ int yapfast_decoder_decode(struct yapfast_decoder *decoder, const unsigned char 
     picture->v_stride = image->stride[VPX_PLANE_V];
     return 1;
   }
-  /* FFmpeg's parsers may read a little past the end. */
-  size_t needed = size + AV_INPUT_BUFFER_PADDING_SIZE;
-  if (decoder->padded_size < needed) {
-    unsigned char *grown = realloc(decoder->padded, needed);
-    if (!grown) return -3;
-    decoder->padded = grown;
-    decoder->padded_size = needed;
-  }
-  memcpy(decoder->padded, data, size);
-  memset(decoder->padded + size, 0, AV_INPUT_BUFFER_PADDING_SIZE);
-  decoder->packet->data = decoder->padded;
-  decoder->packet->size = (int)size;
+  if (yapfast_fill_stream_packet(decoder->packet, data, size) < 0) return -3;
   if (avcodec_send_packet(decoder->context, decoder->packet) < 0) return -1;
   av_frame_unref(decoder->frame);
   int received = avcodec_receive_frame(decoder->context, decoder->frame);

@@ -1,3 +1,9 @@
+# DragCord 1.0.7
+
+- Coalesce preview wake-ups while keeping the newest frame available.
+- Release Go Live decoder and scaling buffers while a watched stream is hidden and resting.
+- Let the H.264 and HEVC decoders retain input packets by reference and use libyuv for hardware encoder frame preparation.
+
 # DragCord 1.0.5
 
 - A Discord voice channel can replace one that is still joining. Moving within a server sends a single voice-state update, and another move can interrupt an earlier media handshake.

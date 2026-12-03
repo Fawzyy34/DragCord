@@ -64,6 +64,9 @@ names a deleted file once a rebuild or update replaces it. Frames reach the UI t
 file in the runtime directory. The file is unlinked once the worker opens it.
 Windows won't delete a mapped file, so there it's a temporary file that
 Windows deletes once both processes close it.
+The worker signals the UI when a frame first becomes pending. A newer frame
+can replace the pending one without a second wake-up.
+
 The worker's standard error goes to Yapfast's log file. If its output ends
 without an `ended` report, as when it crashes, the popup says "Screen sharing
 stopped unexpectedly." and Yapfast logs a warning, "the stream worker ended

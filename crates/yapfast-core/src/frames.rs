@@ -57,7 +57,7 @@ struct Header {
 
 const _: () = assert!(size_of::<Header>() <= HEADER);
 
-/// The line a worker writes among its reports after each frame, while the
+/// The line a worker writes when a frame first becomes pending, while the
 /// UI asked to be woken for frames ([`crate::picture::set_frame_wake`]):
 /// the UI's side reads the slots without a wake of its own, so the reports'
 /// pipe brings it.
@@ -69,13 +69,12 @@ pub(crate) const FRAME_LINE: &str = "\"frame\"";
 
 static TELL: OnceLock<fn()> = OnceLock::new();
 
-/// Calls `tell` after each frame a [`Writer`] shows, from the thread that
-/// wrote it.
+/// Wakes the UI when a [`Writer`] goes from no pending frame to one.
 #[cfg_attr(
     not(feature = "discord"),
     allow(dead_code, reason = "only Discord uses it")
 )]
-pub(crate) fn tell_each_frame(tell: fn()) {
+pub(crate) fn tell_when_ready(tell: fn()) {
     let _ = TELL.set(tell);
 }
 
@@ -324,6 +323,7 @@ pub struct Writer {
     /// When it showed the first frame the UI hasn't taken since, or the
     /// last one it did.
     written: Option<Instant>,
+    tell: Option<fn()>,
 }
 
 impl Writer {
@@ -337,6 +337,7 @@ impl Writer {
             mapping: Mapping::open(&file)?,
             back: 0,
             written: None,
+            tell: TELL.get().copied(),
         })
     }
 
@@ -402,11 +403,11 @@ impl Writer {
         // The wait for the UI runs from the first frame it left untaken: one
         // written over another it hasn't taken keeps that one's start, or a
         // stream's steady frames would never count as unseen.
-        if before & FRESH == 0 || self.written.is_none() {
+        if before & FRESH == 0 {
             self.written = Some(Instant::now());
-        }
-        if let Some(tell) = TELL.get() {
-            tell();
+            if let Some(tell) = self.tell {
+                tell();
+            }
         }
     }
 }
@@ -452,6 +453,26 @@ mod tests {
 
         drop((writer, frames));
         assert!(!path.exists(), "gone once both let go");
+    }
+
+    #[test]
+    fn replacing_a_pending_frame_does_not_send_another_wakeup() {
+        static WAKES: AtomicU32 = AtomicU32::new(0);
+        let frames = Frames::create(2, 2).unwrap();
+        let mut writer = Writer::open(&frames.path().unwrap()).unwrap();
+        writer.tell = Some(|| {
+            WAKES.fetch_add(1, Ordering::Relaxed);
+        });
+
+        for value in 1..=4 {
+            writer.write(2, 2, |pixels| pixels.fill(value));
+        }
+        assert_eq!(WAKES.load(Ordering::Relaxed), 1);
+        assert_eq!(frames.take(|_, _, pixels| pixels[0]), Some(4));
+
+        writer.write(2, 2, |pixels| pixels.fill(5));
+        assert_eq!(WAKES.load(Ordering::Relaxed), 2);
+        assert_eq!(frames.take(|_, _, pixels| pixels[0]), Some(5));
     }
 
     /// The UI's size for the frames: the largest a draw asked for lately,

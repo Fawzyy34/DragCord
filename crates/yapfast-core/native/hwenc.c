@@ -24,6 +24,8 @@
 #include "libavutil/hwcontext.h"
 #include "libavutil/opt.h"
 #include "libavutil/time.h"
+#include "libyuv/convert.h"
+#include "libyuv/convert_from.h"
 
 /* The codecs, as Rust numbers them. */
 enum { CODEC_H264, CODEC_HEVC, CODEC_AV1 };
@@ -329,22 +331,14 @@ static int fill(struct yapfast_hwenc *h, const uint8_t *y, int y_stride, const u
   int ret = av_frame_make_writable(frame);
   if (ret < 0) return ret;
   int width = frame->width, height = frame->height;
-  for (int row = 0; row < height; row++)
-    memcpy(frame->data[0] + row * frame->linesize[0], y + row * y_stride, (size_t)width);
-  for (int row = 0; row < height / 2; row++) {
-    const uint8_t *u_row = u + row * u_stride, *v_row = v + row * v_stride;
-    if (frame->format == AV_PIX_FMT_NV12) {
-      uint8_t *uv = frame->data[1] + row * frame->linesize[1];
-      for (int x = 0; x < width / 2; x++) {
-        uv[2 * x] = u_row[x];
-        uv[2 * x + 1] = v_row[x];
-      }
-    } else {
-      memcpy(frame->data[1] + row * frame->linesize[1], u_row, (size_t)width / 2);
-      memcpy(frame->data[2] + row * frame->linesize[2], v_row, (size_t)width / 2);
-    }
-  }
-  return 0;
+  if (frame->format == AV_PIX_FMT_NV12)
+    return I420ToNV12(y, y_stride, u, u_stride, v, v_stride,
+                      frame->data[0], frame->linesize[0],
+                      frame->data[1], frame->linesize[1], width, height);
+  return I420Copy(y, y_stride, u, u_stride, v, v_stride,
+                  frame->data[0], frame->linesize[0],
+                  frame->data[1], frame->linesize[1],
+                  frame->data[2], frame->linesize[2], width, height);
 }
 
 /* Encodes one I420 frame, and keeps the access unit it produced for

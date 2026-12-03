@@ -50,8 +50,8 @@ use crate::{
 /// The argument that starts Yapfast as a stream worker.
 pub const ARGUMENT: &str = "--stream-worker";
 
-/// Set for a worker whose UI wants to be woken for each frame: it then says
-/// so on its reports' line ([`crate::frames::FRAME_LINE`]).
+/// Set for a worker whose UI wants a wake-up when a frame is ready. It
+/// sends the wake-up on its reports pipe ([`crate::frames::FRAME_LINE`]).
 const FRAME_LINES: &str = "YAPFAST_FRAME_LINES";
 
 /// The largest preview of the shared screen the UI shows.
@@ -440,7 +440,7 @@ pub fn run() -> Result<()> {
     // The stream connection uses TLS; nothing else here has started it.
     let _ = crate::init_tls();
     if std::env::var_os(FRAME_LINES).is_some() {
-        crate::frames::tell_each_frame(|| {
+        crate::frames::tell_when_ready(|| {
             let mut output = std::io::stdout().lock();
             let _ = writeln!(output, "{}", crate::frames::FRAME_LINE);
             let _ = output.flush();
@@ -1075,6 +1075,11 @@ fn watch(
             if !resting && since.elapsed() >= REST_AFTER {
                 tracing::info!("nothing shows the stream; decoding stops until something does");
                 resting = true;
+                // Resuming already waits for a keyframe, so no reference frames
+                // or display scratch buffers need to survive the pause.
+                decoder = None;
+                scratch = Vec::new();
+                turned = Vec::new();
             }
             if resting {
                 continue;

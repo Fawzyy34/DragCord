@@ -13,6 +13,7 @@ fn main() {
         "h264.c",
         "clip.c",
         "decode.c",
+        "stream_packet.h",
         "av1.c",
         "video.c",
         "picture.c",
@@ -78,6 +79,7 @@ fn main() {
             .file("native/hwenc.c")
             .file("native/hevc.c")
             .file("native/video_hevc.c")
+            .include(third_party.join("libyuv/include"))
             .warnings(true);
         let folders = std::env::var_os("DEP_FFMPEG_INCLUDE").expect("ffmpeg-src's headers");
         ffmpeg.includes(std::env::split_paths(&folders));

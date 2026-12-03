@@ -6,7 +6,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-#include "libavcodec/avcodec.h"
+#include "stream_packet.h"
 
 /* The widest or tallest picture a stream may send, as in decode.c. */
 enum { MAX_SIDE = 8192 };
@@ -15,8 +15,6 @@ struct yapfast_hevc {
   AVCodecContext *context;
   AVPacket *packet;
   AVFrame *frame;
-  unsigned char *padded;
-  size_t padded_size;
 };
 
 struct yapfast_picture {
@@ -35,7 +33,6 @@ void yapfast_hevc_free(struct yapfast_hevc *decoder) {
   avcodec_free_context(&decoder->context);
   av_packet_free(&decoder->packet);
   av_frame_free(&decoder->frame);
-  free(decoder->padded);
   free(decoder);
 }
 
@@ -67,18 +64,7 @@ struct yapfast_hevc *yapfast_hevc_new(unsigned threads) {
 int yapfast_hevc_decode(struct yapfast_hevc *decoder, const unsigned char *data, size_t size,
                         struct yapfast_picture *picture) {
   if (size > INT_MAX - AV_INPUT_BUFFER_PADDING_SIZE) return -1;
-  /* FFmpeg's bitstream readers may read a little past the end. */
-  size_t needed = size + AV_INPUT_BUFFER_PADDING_SIZE;
-  if (decoder->padded_size < needed) {
-    unsigned char *grown = realloc(decoder->padded, needed);
-    if (!grown) return -3;
-    decoder->padded = grown;
-    decoder->padded_size = needed;
-  }
-  memcpy(decoder->padded, data, size);
-  memset(decoder->padded + size, 0, AV_INPUT_BUFFER_PADDING_SIZE);
-  decoder->packet->data = decoder->padded;
-  decoder->packet->size = (int)size;
+  if (yapfast_fill_stream_packet(decoder->packet, data, size) < 0) return -3;
   if (avcodec_send_packet(decoder->context, decoder->packet) < 0) return -1;
   av_frame_unref(decoder->frame);
   int received = avcodec_receive_frame(decoder->context, decoder->frame);
