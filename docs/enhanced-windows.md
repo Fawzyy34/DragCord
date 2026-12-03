@@ -1,6 +1,6 @@
 # DragCord on Windows x64
 
-Run the installer for a per-user installation, or extract the entire portable ZIP and run **DragCord.exe**. The installer adds a Start menu shortcut and offers an optional desktop shortcut. Settings and saved sessions use a distinct DragCord identity. The portable copy uses its adjacent `data` directory. Windows credentials remain local. The original Yapfast and Discord(Y) installations can still run independently.
+Run the installer for a per-user installation, or extract the entire portable ZIP and run **DragCord.exe**. The installer adds a Start menu shortcut and offers an optional desktop shortcut. Settings and saved sessions use a distinct DragCord identity. The portable copy uses its adjacent `data` directory. Windows credentials remain local. Existing client installations can still run independently.
 
 Installed copies can check for signed updates in **Settings → About**. Portable copies are updated by replacing the application files while keeping the `data` folder. Uninstall deletes program files and shortcuts and preserves saved settings.
 
