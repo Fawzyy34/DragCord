@@ -119,6 +119,7 @@ fn a_right_click_on_a_servers_tile_opens_its_menu() {
 #[test]
 fn a_servers_menu_shows_and_changes_its_notifications() {
     let (mut app, _folder) = discord_server(0, |_, _| {});
+    app.layout.developer_mode = false;
     let _ = crate::place_menus::open_place_menu(&mut app, SERVER, Point::new(100.0, 100.0), false);
     assert_eq!(
         labels(&app),
@@ -219,6 +220,7 @@ fn a_servers_menu_shows_and_changes_its_notifications() {
 #[test]
 fn the_bell_and_a_channels_menu_offer_the_same_notification_choices() {
     let (mut app, _folder) = discord_server(0, |_, _| {});
+    app.layout.developer_mode = false;
     app.client
         .dispatch(Action::Navigate(Navigation::Server(SERVER.into())));
     app.client.dispatch(Action::SelectRoom(GENERAL.into()));

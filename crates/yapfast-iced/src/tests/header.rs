@@ -762,6 +762,7 @@ fn menu_labels(app: &crate::app::App) -> Vec<String> {
 #[test]
 fn a_search_results_menu_copies_its_link_and_with_developer_mode_its_ids() {
     let (mut app, _folder) = found_in_general("d:1400000000000000900");
+    app.layout.developer_mode = false;
     let open = |app: &mut crate::app::App| {
         super::interact(app, |ui| super::right_click(ui, "The plan for tonight"));
     };
