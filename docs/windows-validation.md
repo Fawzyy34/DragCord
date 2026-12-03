@@ -1,5 +1,20 @@
 # Windows validation
 
+## DragCord 1.0.5 vs Yapfast 0.5.0
+
+| Median idle memory | DragCord 1.0.5 | Yapfast 0.5.0 | DragCord − Yapfast |
+| --- | ---: | ---: | ---: |
+| Working set | 40.89 MiB | 40.29 MiB | +0.60 MiB |
+| Private memory | 14.38 MiB | 14.44 MiB | -0.06 MiB |
+
+The portable builds ran one at a time on Windows 11 with `--preview --renderer software` and a fresh data directory for every run. Each app ran three times. After three seconds of settling, five samples at one-second intervals were averaged per run. The table shows the median of those three averages. Working set is resident physical memory, including shared pages. Private memory is committed memory exclusive to the process.
+
+The first observed window appeared after 1,268 ms in DragCord and 1,307 ms in Yapfast. The next two launches ranged from 34 to 43 ms across both apps, close to the 25 ms polling interval. Filesystem caches were left intact. Short idle CPU samples varied across runs, so they do not establish a CPU advantage.
+
+This workload covers the local preview. It does not measure signed-in use, Discord’s official client, voice calls, Go Live, or gaming performance.
+
+## DragCord 1.0.0 baseline
+
 These measurements compare the signed portable releases of [DragCord 1.0.0](https://github.com/Fawzyy34/DragCord/releases/tag/v1.0.0) and [Yapfast 0.5.0](https://github.com/yapfast/yapfast/releases/tag/v0.5.0).
 
 | Local preview, software renderer | DragCord 1.0.0 | Yapfast 0.5.0 |

@@ -3,10 +3,12 @@
   <h1>DragCord</h1>
   <p>A lightweight, native Discord client for Windows.<br>Built with Rust and Iced for chat, voice and Go Live.</p>
   <p>
-    <a href="https://github.com/Fawzyy34/DragCord/releases/latest"><img src="https://img.shields.io/github/v/release/Fawzyy34/DragCord?label=release&amp;color=5865f2" alt="Latest release"></a>
-    <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0--or--later-333b63" alt="GPL-3.0-or-later"></a>
+    <a href="https://github.com/Fawzyy34/DragCord/releases/latest"><img src="https://img.shields.io/github/v/release/Fawzyy34/DragCord?style=flat-square&amp;label=release&amp;color=5865f2" alt="Latest release"></a>
+    <a href="docs/enhanced-windows.md"><img src="https://img.shields.io/badge/Windows-x64-2e5b91?style=flat-square" alt="Windows x64"></a>
+    <a href="docs/architecture.md"><img src="https://img.shields.io/badge/Rust-%2B%20Iced-9d62e0?style=flat-square&amp;logo=rust" alt="Built with Rust and Iced"></a>
+    <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0--or--later-24795c?style=flat-square" alt="GPL-3.0-or-later"></a>
   </p>
-  <p><a href="https://github.com/Fawzyy34/DragCord/releases/latest"><strong>Download DragCord</strong></a> · <a href="docs/enhanced-windows.md">Windows guide</a> · <a href="docs/windows-validation.md">Validation and benchmarks</a></p>
+  <p><a href="https://github.com/Fawzyy34/DragCord/releases/latest"><strong>Download DragCord</strong></a> · <a href="docs/enhanced-windows.md">Windows guide</a> · <a href="docs/windows-validation.md">Benchmarks</a></p>
 </div>
 
 ![DragCord in Onyx on Windows, showing local sample chat](docs/screenshots/dragcord-onyx.png)
@@ -30,6 +32,12 @@
 [SHA-256 checksums](https://github.com/Fawzyy34/DragCord/releases/latest/download/SHA256SUMS.txt) · [Signature](https://github.com/Fawzyy34/DragCord/releases/latest/download/SHA256SUMS.txt.minisig) · [Release notes](https://github.com/Fawzyy34/DragCord/releases/latest)
 
 [Verify a download](SECURITY.md#verifying-a-download) · [Security checks](docs/security-checks.md) · [Accessibility](ACCESSIBILITY.md)
+
+## Windows memory benchmark
+
+![Idle memory in the Windows preview. DragCord 1.0.5: 40.89 MiB working set and 14.38 MiB private memory. Yapfast 0.5.0: 40.29 MiB working set and 14.44 MiB private memory.](docs/images/idle-memory-windows.png)
+
+The benchmark uses local previews with the software renderer and fresh profiles on the same PC. See the [numeric results and test method](docs/windows-validation.md#dragcord-105-vs-yapfast-050).
 
 ## What you can do
 
