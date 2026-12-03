@@ -7,7 +7,7 @@
 | Working set | 83.57 MiB | 314.80 MiB | 73.5% |
 | Private memory | 48.52 MiB | 162.10 MiB | 70.1% |
 
-![Idle memory on Windows while signed out. DragCord uses 83.57 MiB in working sets and 48.52 MiB in private memory. Discord uses 314.80 MiB and 162.10 MiB respectively.](images/idle-memory-windows.png)
+![Idle memory on Windows while signed out. DragCord uses 83.57 MiB in working sets and 48.52 MiB in private memory. Discord uses 314.80 MiB and 162.10 MiB respectively.](images/dragcord-vs-discord-1.0.9270.png)
 
 ### Test conditions
 

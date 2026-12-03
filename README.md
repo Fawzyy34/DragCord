@@ -52,7 +52,7 @@ Choose a Windows x64 package from the [latest stable release](https://github.com
 
 ## DragCord vs Discord
 
-![Idle memory on Windows while signed out. DragCord uses 83.57 MiB in working sets and 48.52 MiB in private memory. Discord uses 314.80 MiB and 162.10 MiB respectively.](docs/images/idle-memory-windows.png)
+![Idle memory on Windows while signed out. DragCord uses 83.57 MiB in working sets and 48.52 MiB in private memory. Discord uses 314.80 MiB and 162.10 MiB respectively.](docs/images/dragcord-vs-discord-1.0.9270.png)
 
 In three signed-out runs on the same Windows 11 PC, DragCord used **73.5% less resident memory** and **70.1% less private memory** than Discord’s official Windows client. These were fresh profiles at idle. [See the exact versions, all six runs and what the test covers](docs/windows-validation.md).
 
