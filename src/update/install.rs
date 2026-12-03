@@ -829,7 +829,7 @@ mod tests {
         }
         let portable = windows_command(
             Path::new("s.exe"),
-            Path::new(r"DragCord portable\DragCord.exe"),
+            Path::new("DragCord portable/DragCord.exe"),
             None,
             Path::new("s.log"),
             true,
@@ -946,6 +946,7 @@ mod tests {
                         .clone(),
                     program: folder.path().join("yapfast.exe"),
                     download_dir: folder.path().join("download"),
+                    portable: false,
                 };
                 let progress = Arc::new(Progress::default());
                 let result = prepare(&runtime, &client(), &release, &target, progress.clone())
@@ -994,6 +995,7 @@ mod tests {
                 .clone(),
             program: program.clone(),
             download_dir: folder.path().join("download"),
+            portable: false,
         };
         let progress = Arc::new(Progress::default());
         let prepared = prepare(runtime, &client(), &release, &target, progress.clone())
@@ -1036,6 +1038,7 @@ mod tests {
                 .clone(),
             program: folder.path().join("yapfast.exe"),
             download_dir: folder.path().join("download"),
+            portable: false,
         };
         let error = prepare(
             runtime,

@@ -1497,20 +1497,20 @@ mod tests {
                 "{wait:?} not in {low}..={high} ms"
             );
         };
-        between(reconnects.wait(&lost, None), 1_000, 2_000);
-        between(reconnects.wait(&lost, None), 2_000, 4_000);
+        between(reconnects.wait(&lost, None), 250, 500);
+        between(reconnects.wait(&lost, None), 500, 1_000);
         // A session that ended within the minute doesn't start over.
         between(
             reconnects.wait(&lost, Some(Duration::from_secs(5))),
-            4_000,
-            8_000,
+            1_000,
+            2_000,
         );
         for _ in 0..10 {
             reconnects.wait(&lost, Some(Duration::from_secs(5)));
         }
         between(reconnects.wait(&lost, None), 30_000, 60_000);
         // One that held for a minute does.
-        between(reconnects.wait(&lost, Some(STABLE)), 1_000, 2_000);
+        between(reconnects.wait(&lost, Some(STABLE)), 250, 500);
 
         // Ended sessions wait Discord's one to five seconds at first, then
         // longer.
@@ -1521,8 +1521,8 @@ mod tests {
             1_000,
             5_000,
         );
-        // 4, 8 and 16 s.
-        for _ in 0..3 {
+        // The retry interval still grows beyond Discord's five-second floor.
+        for _ in 0..5 {
             reconnects.wait(&invalidated, Some(Duration::ZERO));
         }
         between(
