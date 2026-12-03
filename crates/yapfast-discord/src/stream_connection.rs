@@ -324,13 +324,9 @@ impl StreamSender {
         // 160 ms of sound.
         let (sounds, heard) = mpsc::channel(8);
         let (stop, stopped) = oneshot::channel();
+        let identity = identity(&server, user, channel)?;
         spawn("yapfast-stream-send", shared.clone(), move |shared| {
-            Box::pin(async move {
-                send(
-                    &server, user, channel, fps, &shared, receiver, heard, stopped,
-                )
-                .await
-            })
+            Box::pin(async move { send(&identity, fps, &shared, receiver, heard, stopped).await })
         })?;
         Ok(Self {
             frames,
@@ -689,17 +685,14 @@ impl SendingMedia {
 }
 
 async fn send(
-    server: &StreamServer,
-    user: u64,
-    channel: u64,
+    identity: &Identity,
     fps: u32,
     shared: &Shared,
     mut frames: mpsc::Receiver<Frame>,
     mut sounds: mpsc::Receiver<Sound>,
     mut stopped: oneshot::Receiver<()>,
 ) -> Result<()> {
-    let identity = identity(server, user, channel)?;
-    let mut connection = open(&identity, Role::Send, shared, &[]).await?;
+    let mut connection = open(identity, Role::Send, shared, &[]).await?;
     let mut attempts = 0;
     let mut media = None;
     loop {
@@ -732,7 +725,7 @@ async fn send(
             _ = &mut stopped => return Ok(()),
             recovered = recover(
                 &mut connection,
-                &identity,
+                identity,
                 Role::Send,
                 shared,
                 &[],
