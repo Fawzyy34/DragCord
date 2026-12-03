@@ -1388,7 +1388,7 @@ async fn a_call_follows_a_move_to_another_voice_server() {
 async fn a_call_disconnected_from_voice_ends_after_the_grace() {
     let fixture = Fixture::start("a_call_disconnected_from_voice_ends_after_the_grace").await;
     let listener = Arc::new(Dropping::default());
-    let (assigned, mut call) = join_lounge(&fixture, listener.clone()).await;
+    let (assigned, call) = join_lounge(&fixture, listener.clone()).await;
     // Someone disconnects Alice from voice: 4014, and no new server.
     let kicked = std::time::Instant::now();
     post_control(fixture.server, "/_control/voice-kick", "");
