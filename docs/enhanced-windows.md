@@ -2,7 +2,7 @@
 
 Run the installer for a per-user installation, or extract the entire portable ZIP and run **DragCord.exe**. The installer adds a Start menu shortcut and offers an optional desktop shortcut. Settings and saved sessions use a distinct DragCord identity. The portable copy uses its adjacent `data` directory. Windows credentials remain local. Existing client installations can still run independently.
 
-Installed copies can check for signed updates in **Settings → About**. Portable copies are updated by replacing the application files while keeping the `data` folder. Uninstall deletes program files and shortcuts and preserves saved settings.
+Uninstall deletes program files and shortcuts and preserves saved settings. For a manual portable update, replace the application files and keep the adjacent `data` folder.
 
 **Settings → Messages** has separate switches for external emojis and stickers. Eligible items show without a lock and appear in a removable tray under the draft. They go out as image links. Discord's receiving client controls their animation and size. An external Lottie sticker still needs native sending.
 

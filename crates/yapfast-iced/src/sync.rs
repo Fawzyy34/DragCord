@@ -477,7 +477,7 @@ impl App {
             {
                 match saved.place {
                     HistoryPlace::Room(id) if saved.voice_chat => {
-                        self.client.dispatch(Action::OpenChat(id))
+                        self.client.dispatch(Action::OpenChat(id));
                     }
                     HistoryPlace::Room(id) => self.client.dispatch(Action::Open(id)),
                     HistoryPlace::Dm(page) => self.client.dispatch(Action::OpenDmScreen(page)),

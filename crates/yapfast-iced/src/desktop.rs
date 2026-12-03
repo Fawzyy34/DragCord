@@ -321,10 +321,11 @@ pub trait Desktop: Send + Sync {
     fn color_schemes(&self) -> Option<ColorSchemes> {
         None
     }
-    /// Gives back memory freed with the window.
+    /// The country code selected on this device.
     fn default_region(&self) -> Option<String> {
         None
     }
+    /// Gives back memory freed with the window.
     fn release_memory(&self) {}
     fn updates(&self) -> Option<&dyn Updates> {
         None
