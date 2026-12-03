@@ -5058,7 +5058,7 @@ impl Application {
                 }
             }
             Event::ThreadOpened { room, result } | Event::PrivateOpened { room, result } => {
-                self.thread_opened(room, result)
+                self.thread_opened(room, result);
             }
             Event::Pins { room, result } => self.pins_came(room, result),
             Event::Peeked { room, result } => self.peeked(room, result),
