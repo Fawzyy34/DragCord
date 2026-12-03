@@ -26,8 +26,8 @@ Choose a Windows x64 package from the [latest stable release](https://github.com
 
 | Package | First launch | Updates |
 | --- | --- | --- |
-| [Installer](https://github.com/Fawzyy34/DragCord/releases/download/v1.0.6/DragCord-1.0.6-windows-x64-setup.exe) | Run the setup file. It adds a Start menu entry and offers a desktop shortcut. | Check for updates in **Settings → About**. |
-| [Portable ZIP](https://github.com/Fawzyy34/DragCord/releases/download/v1.0.6/DragCord-1.0.6-windows-x64-portable.zip) | Extract the whole ZIP and run **DragCord.exe**. Settings are saved in the adjacent `data` folder. | Replace the application files and keep the `data` folder. |
+| [Installer](https://github.com/Fawzyy34/DragCord/releases/download/v1.0.7/DragCord-1.0.7-windows-x64-setup.exe) | Run the setup file. It adds a Start menu entry and offers a desktop shortcut. | Check for updates in **Settings → About**. |
+| [Portable ZIP](https://github.com/Fawzyy34/DragCord/releases/download/v1.0.7/DragCord-1.0.7-windows-x64-portable.zip) | Extract the whole ZIP and run **DragCord.exe**. Settings are saved in the adjacent `data` folder. | Replace the application files and keep the `data` folder. |
 
 [Windows setup guide](docs/enhanced-windows.md) · [Verify the download](SECURITY.md#verifying-a-download) · [Release notes](https://github.com/Fawzyy34/DragCord/releases)
 
@@ -52,9 +52,13 @@ Choose a Windows x64 package from the [latest stable release](https://github.com
 
 ## DragCord vs Discord
 
-![Idle memory on Windows while signed out. DragCord uses 83.57 MiB in working sets and 48.52 MiB in private memory. Discord uses 314.80 MiB and 162.10 MiB respectively.](docs/images/dragcord-vs-discord-1.0.9270.png)
+![Signed-out Windows memory. DragCord uses 84.26 MiB in working sets and 49.59 MiB in private memory. Discord uses 310.64 and 161.88 MiB, respectively.](docs/images/dragcord-1.0.7-vs-discord-1.0.9270.png)
 
-In three signed-out runs on the same Windows 11 PC, DragCord used **73.5% less resident memory** and **70.1% less private memory** than Discord’s official Windows client. These were fresh profiles at idle. [See the exact versions, all six runs and what the test covers](docs/windows-validation.md).
+In three signed-out runs on the same Windows 11 PC, DragCord 1.0.7 used **72.9% less resident memory** and **69.4% less private memory** than Discord 1.0.9270. [Versions, settings and individual results](docs/windows-validation.md#dragcord-vs-discord).
+
+### Go Live in 1.0.7
+
+On the same PC, Go Live sent a local 640×360 H.265 stream at 60 FPS with NVENC. The preview reader consumed 120 frames in six seconds, with **360 → 120 preview wake-ups** compared with 1.0.6. [CPU, GPU, memory and test conditions](docs/windows-validation.md#go-live-before-and-after).
 
 ## Security and source
 
