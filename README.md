@@ -11,12 +11,12 @@
   <p><a href="https://github.com/Fawzyy34/DragCord/releases/latest"><strong>Download</strong></a> · <a href="#what-you-can-do">Features</a> · <a href="#dragcord-vs-discord">Benchmark</a> · <a href="#build-and-contribute">Contribute</a></p>
 </div>
 
-![DragCord on Windows with the Onyx theme and a sample conversation](docs/screenshots/dragcord-onyx.png)
+![DragCord on Windows with the Onyx theme and a sample conversation](docs/screenshots/dragcord-1.0.6-onyx.png)
 
 <details>
 <summary>See the Light theme</summary>
 
-![DragCord on Windows with the Light theme and a sample conversation](docs/screenshots/dragcord-light.png)
+![DragCord on Windows with the Light theme and a sample conversation](docs/screenshots/dragcord-1.0.6-light.png)
 
 </details>
 
@@ -26,8 +26,8 @@ Choose a Windows x64 package from the [latest stable release](https://github.com
 
 | Package | First launch | Updates |
 | --- | --- | --- |
-| [Installer](https://github.com/Fawzyy34/DragCord/releases/download/v1.0.5/DragCord-1.0.5-windows-x64-setup.exe) | Run the setup file. It adds a Start menu entry and offers a desktop shortcut. | Check for updates in **Settings → About**. |
-| [Portable ZIP](https://github.com/Fawzyy34/DragCord/releases/download/v1.0.5/DragCord-1.0.5-windows-x64-portable.zip) | Extract the whole ZIP and run **DragCord.exe**. Settings are saved in the adjacent `data` folder. | Replace the application files and keep the `data` folder. |
+| [Installer](https://github.com/Fawzyy34/DragCord/releases/download/v1.0.6/DragCord-1.0.6-windows-x64-setup.exe) | Run the setup file. It adds a Start menu entry and offers a desktop shortcut. | Check for updates in **Settings → About**. |
+| [Portable ZIP](https://github.com/Fawzyy34/DragCord/releases/download/v1.0.6/DragCord-1.0.6-windows-x64-portable.zip) | Extract the whole ZIP and run **DragCord.exe**. Settings are saved in the adjacent `data` folder. | Replace the application files and keep the `data` folder. |
 
 [Windows setup guide](docs/enhanced-windows.md) · [Verify the download](SECURITY.md#verifying-a-download) · [Release notes](https://github.com/Fawzyy34/DragCord/releases)
 
