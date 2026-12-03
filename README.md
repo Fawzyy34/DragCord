@@ -1,5 +1,5 @@
 <div align="center">
-  <img src="assets/icons/app/icon.svg" width="116" height="116" alt="DragCord origami emblem">
+  <img src="assets/icons/app/icon.svg?rev=drake10" width="116" height="116" alt="DragCord origami emblem">
   <h1>DragCord</h1>
   <p><strong>A native Discord client for Windows</strong><br>Chat, talk and share your screen in a desktop app built with Rust and Iced.</p>
   <p>
