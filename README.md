@@ -44,17 +44,45 @@ In a separate local test against DragCord 1.0.6, the worker sent a 640×360 H.26
 
 ## What you can do
 
-### Chat and find messages
+### Keep conversations in reach
 
-Read servers, DMs and group chats. Search the conversation you have open, or switch to **All DMs** to look across private conversations. When you have permission to manage roles, you can select additions from a member’s server profile and review them before applying.
+- **Servers and private chats.** Browse text and voice channels, check the member list, open direct and group messages, and handle incoming message requests.
+- **Favorites.** Open your saved categories and conversations from the star in the server rail. Add or remove a conversation from its context menu. Favorites follow the Discord account. [Favorites guide](docs/discord/favorites.md).
+- **Search and jump.** Search the current conversation, use server search with filters, or switch to **All DMs** to look across private conversations. Open a result to jump back into its conversation.
+- **Inbox and pins.** Catch up on unread channels and recent mentions in the inbox, or open a channel’s pinned messages directly.
 
-### Call, share and watch
+### Write, share and browse
 
-Join a voice channel or DM call, share a window or screen with Go Live, and watch other streams. **Voice & Video** lets you select your mic and speakers, test your microphone and adjust noise suppression. [Go Live documentation](docs/discord/go-live.md).
+Reply, edit, react to, pin or forward a message. The composer supports formatting, spoilers, attachments and custom expressions. Play voice messages in the timeline and browse GIFs from the picker. You can also use supported bot buttons, menus, forms and slash commands. [Message and app interactions](docs/discord/messages.md).
 
-### Set up your workspace
+Start a thread from a message or browse a channel’s existing threads. Forum channels show posts with their tags and previews so you can pick a discussion before opening it. Create or vote in polls from the chat interface. [Threads and forums](docs/discord/servers.md#threads).
 
-Pick **Onyx**, Ash, Dark, Light or a system-following palette under **Appearance**. Set a custom font or theme, adjust text size and reduced motion, and choose when GIFs and animated expressions play. **Discord Classic** is the default sound set and individual event volumes are adjustable. French is available for settings navigation and selected controls.
+### Stay in voice while you browse
+
+Join a server voice channel or a DM call, then switch to another conversation while the call stays active. Pick your microphone and speakers, use push-to-talk or voice activity, and adjust individual participants’ volume. You can also use the camera or play soundboard sounds where available.
+
+**Settings → Voice & Video** includes a microphone test and a choice of DeepFilterNet or RNNoise for noise suppression. **Settings → Keybinds** lets you configure actions such as push-to-talk, mute and deafen. [Voice and microphone guide](docs/discord/voice.md#microphone) · [Keybinds](docs/keybinds.md).
+
+### Share your screen with Go Live
+
+1. Join a voice channel or DM call.
+2. Open **Share** and choose a display, window or camera. Set the available stream quality and audio options in the share dialog.
+3. Use **Share** again to switch sources while live, or stop from the voice panel.
+
+Open another person’s live tile to watch their stream. Shift-click lets you add a stream beside one you are already watching. DragCord uses hardware encoding where a compatible encoder is available, with H.264 software encoding as a fallback. Exact codecs and media behavior depend on hardware and viewers. [Go Live guide](docs/discord/go-live.md) · [Windows capture details](docs/windows-beta.md#go-live-on-windows).
+
+### Help run a server
+
+With the right permissions, you can manage channels and categories, change member nicknames, assign roles, or move someone between voice channels. The same permission checks apply when you drag someone onto another voice channel or use **Move to**.
+
+To add roles from a server profile, open the member’s profile in that server, choose **Add roles**, check the roles you want and confirm the selection. Where Discord requires it, joining through an invite can continue in your browser. [Server permissions, invites and moderation](docs/discord/servers.md).
+
+### Make the interface yours
+
+- **Appearance** includes Onyx, Ash, Dark, Light and a system-following option, as well as custom fonts and window appearance controls.
+- **Themes** lets you load themes and change their colors. **Accessibility** controls chat text size, scroll speed and reduced motion. You can also let animated media play only while DragCord is focused.
+- **Sounds** starts with Discord Classic. Choose a different set or adjust individual sound volumes. The Classic assets download when needed and are cached locally.
+- **Language** settings offer French for settings navigation and selected controls. Some screens remain in English. [Themes](docs/themes.md) · [Accessibility](ACCESSIBILITY.md).
 
 <details>
 <summary>See the Light theme</summary>
@@ -63,9 +91,21 @@ Pick **Onyx**, Ash, Dark, Light or a system-following palette under **Appearance
 
 </details>
 
-### Send external emoji and stickers
+### Use external emoji and sticker links
 
-Enable external emoji and sticker links separately in **Settings → Messages**. The picker puts eligible links into your draft for review before sending.
+Under **Settings → Messages**, enable **Unlock Nitro Emojis** or **Unlock Nitro Stickers** independently. When an eligible item cannot be sent natively, the picker can insert an image link into your draft. You can remove the link or turn the setting off at any time. Animation and display size depend on the receiving client.
+
+### Shortcuts to try
+
+| Action | Default shortcut |
+| --- | --- |
+| Open the shortcut list | `Ctrl+/` |
+| Open pins or inbox | `Ctrl+P` or `Ctrl+I` |
+| Toggle mute or deafen | `Ctrl+Shift+M` or `Ctrl+Shift+D` |
+| Go to the current call | `Ctrl+Alt+Shift+V` |
+| Attach a file | `Ctrl+Shift+U` |
+
+Some shortcuts are available only in the relevant view. [All shortcuts and global keybinds](docs/keybinds.md).
 
 ## Get DragCord
 
@@ -77,6 +117,24 @@ Choose a package for Windows x64 from the [latest stable release](https://github
 | [Portable ZIP](https://github.com/Fawzyy34/DragCord/releases/download/v1.0.7/DragCord-1.0.7-windows-x64-portable.zip) | Extract the whole ZIP and run **DragCord.exe**. | Replace the application files and keep the adjacent `data` folder. |
 
 [Windows setup guide](docs/enhanced-windows.md) · [Release notes](https://github.com/Fawzyy34/DragCord/releases) · [Verify the download](SECURITY.md#verifying-a-download)
+
+### Try it without signing in
+
+After extracting the portable ZIP, open PowerShell in its folder and run:
+
+```powershell
+.\DragCord.exe --preview
+```
+
+The preview opens sample conversations so you can browse the interface, switch themes and try the composer locally.
+
+### Keep your settings when updating
+
+The installer uses a per-user installation. Uninstalling it removes program files and shortcuts and preserves saved settings. For the portable edition, keep the adjacent `data` folder when you replace the app files. Nightly builds are opt-in under **Settings → About**. [Windows setup and update details](docs/enhanced-windows.md).
+
+### What the benchmark covers
+
+The memory table compares both clients at idle on fresh, signed-out profiles. The separate Go Live test uses a local test server, a fixed encoder and synthetic input. Real calls, signed-in accounts, other GPUs and gaming workloads can behave differently. [All measured scenarios](docs/windows-validation.md).
 
 ## Security and source
 
