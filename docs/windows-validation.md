@@ -28,7 +28,7 @@ Both clients ran one at a time on Windows 11 x64 (Intel Core i5-12400F, RTX 3060
 ## December 4 performance build vs 1.0.9
 
 Windows 11 x64, Core i5-12400F and RTX 3060. The released 1.0.9 executable
-and the optimized build ran one at a time with fresh profiles against the
+and the test build for 1.0.10 ran one at a time with fresh profiles against the
 same local test server. The idle fixture had 30 servers, 300 added DMs and
 300 added members, with a 1120×760 channel window and images in its history.
 Each idle run collected eight one-second samples after an eight-second
