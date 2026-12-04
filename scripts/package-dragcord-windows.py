@@ -145,10 +145,6 @@ def main():
         shutil.copy2(ROOT / "docs/enhanced-windows.md", folder / "README.md")
         shutil.copy2(ROOT / "docs/enhanced-native-source.md", folder / "NATIVE-SOURCE.md")
         shutil.copy2(ROOT / "docs/dragcord-release.md", folder / "CHANGELOG.md")
-        (folder / "DragCord-low-memory.cmd").write_text(
-            '@echo off\nsetlocal\nset YAPFAST_LOW_MEMORY_GIFS=1\nstart "" "%~dp0DragCord.exe" %*\n',
-            encoding="utf-8", newline="\r\n",
-        )
         (folder / "SOURCE.txt").write_text(
             f"DragCord {version}\nCommit: {commit}\n"
             f"Corresponding source: {source.name}\nSHA-256: {digest(source_zip)}\n",
