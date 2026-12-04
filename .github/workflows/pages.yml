@@ -1,0 +1,45 @@
+name: DragCord website
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/pages.yml'
+      - 'site/**'
+      - 'assets/icons/app/icon.svg'
+      - 'docs/screenshots/dragcord-1.0.6-onyx.png'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: dragcord-pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: github.repository == 'Fawzyy34/DragCord' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/configure-pages@v5
+      - name: Include existing app artwork
+        run: |
+          cp assets/icons/app/icon.svg site/icon.svg
+          cp docs/screenshots/dragcord-1.0.6-onyx.png site/dragcord-onyx.png
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: site
+      - uses: actions/deploy-pages@v4
+        id: deploy

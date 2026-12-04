@@ -1,0 +1,48 @@
+:root {
+  color-scheme: dark;
+  font-family: system-ui, sans-serif;
+  background: #111219;
+  color: #f0eff7;
+  line-height: 1.6;
+}
+
+* { box-sizing: border-box; }
+body { margin: 0; }
+.wrap { width: min(100% - 2.5rem, 70rem); margin-inline: auto; }
+a { color: #c4b8ff; text-underline-offset: .2em; }
+a:hover { color: #fff; }
+a:focus-visible { outline: 2px solid #fff; outline-offset: 4px; }
+
+.site-header, .site-header nav, .brand, .actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 1rem;
+}
+
+.site-header { justify-content: space-between; padding-block: 1rem; border-bottom: 1px solid #353549; }
+.brand { gap: .55rem; font-weight: 720; text-decoration: none; color: inherit; }
+.hero { display: grid; align-items: center; grid-template-columns: minmax(0, 4fr) minmax(0, 5fr); gap: clamp(2rem, 6vw, 5rem); padding-block: clamp(2.5rem, 7vw, 5rem); }
+h1, h2, h3 { line-height: 1.18; }
+h1 { margin: 0; font-size: clamp(3rem, 8vw, 5.2rem); letter-spacing: -.065em; }
+h2 { font-size: clamp(1.65rem, 4vw, 2.3rem); margin: 0 0 1rem; }
+h3 { margin: 1.6rem 0 .4rem; }
+p { max-width: 65ch; }
+.lead { font-size: clamp(1.15rem, 2.7vw, 1.55rem); line-height: 1.3; font-weight: 680; margin: .4rem 0 1rem; }
+.actions { margin-top: 1.55rem; }
+.button { display: inline-block; padding: .65rem 1rem; border-radius: .6rem; color: #161024; background: #c5b7ff; font-weight: 700; text-decoration: none; }
+.button:hover { color: #161024; background: #e0d7ff; }
+.note, figcaption, footer { color: #bab7ca; font-size: .9rem; }
+figure { margin: 0; }
+figure img { display: block; width: 100%; height: auto; border: 1px solid #39364e; border-radius: .85rem; }
+figcaption { margin-top: .5rem; }
+main section + section { padding-block: clamp(1.8rem, 4vw, 3rem); border-top: 1px solid #353549; }
+table { border-collapse: collapse; width: min(100%, 37rem); font-variant-numeric: tabular-nums; }
+caption { text-align: left; color: #bab7ca; }
+th, td { padding: .55rem .5rem; text-align: left; border-bottom: 1px solid #353549; }
+code { background: #232432; padding: .15rem .3rem; border-radius: .25rem; overflow-wrap: anywhere; }
+footer { border-top: 1px solid #353549; padding-block: 1rem; }
+
+@media (max-width: 48rem) {
+  .hero { grid-template-columns: 1fr; }
+}
