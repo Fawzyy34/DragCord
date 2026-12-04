@@ -1,3 +1,8 @@
+# DragCord 1.0.11
+
+- Fix trails left by emoji and italic text when scrolling chat with software rendering.
+- Additional packaging cleanup: remove the redundant low-memory launcher from Windows packages.
+
 # DragCord 1.0.10
 
 - Compare changed areas once per frame on the Windows software renderer.
