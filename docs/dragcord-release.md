@@ -1,3 +1,10 @@
+# DragCord 1.0.10
+
+- Compare changed areas once per frame on the Windows software renderer.
+- Load GPU mesh resources when geometry first uses them.
+- Convert decoded pictures in their existing pixel buffers.
+- Reuse smaller buffers for Go Live interframes after a large keyframe.
+
 # DragCord 1.0.9
 
 - All DMs now sends search results to their actual private conversation so Jump opens the right message.

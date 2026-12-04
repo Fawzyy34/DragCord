@@ -186,12 +186,8 @@ mod tests {
             (1024 * 1024 + MIN_BUFFER, 1024 * 1024 + MIN_BUFFER)
         );
         assert!(pool.checkout(4 * 1024 * 1024 + 1).is_none());
-        for buffer in (0..5)
-            .map(|_| pool.checkout(100).unwrap())
-            .collect::<Vec<_>>()
-        {
-            drop(buffer);
-        }
+        let burst: [Encoded; 5] = std::array::from_fn(|_| pool.checkout(100).unwrap());
+        drop(burst);
         assert_eq!(pool.bytes().0, BUFFERS * MIN_BUFFER);
     }
 }
