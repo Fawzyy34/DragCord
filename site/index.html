@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>DragCord | Lightweight Discord Client for Windows</title>
+  <meta name="description" content="Download DragCord, a free, open-source Discord client for Windows x64 with text chat, voice calls and Go Live. Get the installer or portable ZIP on GitHub.">
+  <link rel="canonical" href="https://fawzyy34.github.io/DragCord/">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="style.css">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="DragCord">
+  <meta property="og:title" content="DragCord | Lightweight Discord Client for Windows">
+  <meta property="og:description" content="An open-source Windows app for Discord chat, voice calls and Go Live. Download it on GitHub.">
+  <meta property="og:url" content="https://fawzyy34.github.io/DragCord/">
+  <meta property="og:image" content="https://fawzyy34.github.io/DragCord/dragcord-onyx.png">
+  <meta property="og:image:alt" content="DragCord showing a sample server conversation in the Onyx theme">
+  <meta name="twitter:card" content="summary_large_image">
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "SoftwareApplication",
+    "name": "DragCord",
+    "url": "https://fawzyy34.github.io/DragCord/",
+    "sameAs": "https://github.com/Fawzyy34/DragCord",
+    "description": "A free, open-source Discord client for Windows with text chat, voice calls and Go Live screen sharing.",
+    "applicationCategory": "CommunicationApplication",
+    "operatingSystem": "Windows",
+    "softwareRequirements": "Windows x64",
+    "license": "https://spdx.org/licenses/GPL-3.0-or-later.html",
+    "downloadUrl": "https://github.com/Fawzyy34/DragCord/releases/latest",
+    "screenshot": "https://fawzyy34.github.io/DragCord/dragcord-onyx.png",
+    "isAccessibleForFree": true,
+    "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
+  }
+  </script>
+</head>
+<body>
+  <header class="site-header wrap">
+    <a class="brand" href="./"><img src="icon.svg" alt="" width="34" height="34"> DragCord</a>
+    <nav aria-label="Project links">
+      <a href="#benchmark">Benchmarks</a>
+      <a href="https://github.com/Fawzyy34/DragCord">GitHub</a>
+    </nav>
+  </header>
+  <main class="wrap">
+    <section class="hero" aria-labelledby="title">
+      <div>
+        <h1 id="title">DragCord</h1>
+        <p class="lead">A lightweight Discord client for Windows</p>
+        <p>DragCord is a free, open-source desktop app for Discord text chat, voice calls and Go Live screen sharing. Its native interface is built with Rust and Iced.</p>
+        <div class="actions">
+          <a class="button" href="https://github.com/Fawzyy34/DragCord/releases/latest">Download for Windows</a>
+          <a href="https://github.com/Fawzyy34/DragCord">View DragCord on GitHub</a>
+        </div>
+        <p class="note">Windows x64 · Installer and portable ZIP</p>
+      </div>
+      <figure>
+        <img src="dragcord-onyx.png" width="1120" height="760" alt="DragCord's Onyx theme showing a sample server channel and its member list">
+        <figcaption>DragCord on Windows, showing sample data in the local preview.</figcaption>
+      </figure>
+    </section>
+    <section id="benchmark" aria-labelledby="benchmark-title">
+      <h2 id="benchmark-title">DragCord vs. Discord memory use</h2>
+      <p>DragCord 1.0.7 used <strong>72.9% less resident memory</strong> than Discord 1.0.9270 in a signed-out idle test on one Windows 11 PC.</p>
+      <table>
+        <caption>Memory at idle, signed out</caption>
+        <thead><tr><th scope="col">Metric</th><th scope="col">DragCord 1.0.7</th><th scope="col">Discord 1.0.9270</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">Resident</th><td>84.26 MiB</td><td>310.64 MiB</td></tr>
+          <tr><th scope="row">Private</th><td>49.59 MiB</td><td>161.88 MiB</td></tr>
+        </tbody>
+      </table>
+      <p>Both clients used fresh profiles and default renderers over three runs each. <a href="https://github.com/Fawzyy34/DragCord/blob/main/docs/windows-validation.md#dragcord-vs-discord">See the test setup and individual results</a>.</p>
+    </section>
+    <section aria-labelledby="questions">
+      <h2 id="questions">Installing and using DragCord</h2>
+      <h3>Where can I download DragCord?</h3>
+      <p>Get the installer or portable ZIP from the <a href="https://github.com/Fawzyy34/DragCord/releases/latest">latest DragCord release on GitHub</a>. See the <a href="https://github.com/Fawzyy34/DragCord/blob/main/docs/enhanced-windows.md">Windows setup guide</a> for installation and updates.</p>
+      <h3>Can I try DragCord without signing in?</h3>
+      <p>Yes. Extract the portable ZIP, open PowerShell in that folder and run <code>.\DragCord.exe --preview</code>. Preview mode loads sample conversations so you can explore the interface locally.</p>
+      <h3>Can DragCord make calls and share a screen?</h3>
+      <p>Yes. Join a voice channel or a DM call, then use Go Live to share a screen, window or camera. <a href="https://github.com/Fawzyy34/DragCord/blob/main/docs/discord/go-live.md">Read the Go Live guide</a>.</p>
+    </section>
+  </main>
+  <footer class="wrap">
+    <p>DragCord is an independent, unofficial client for Discord. Source code is available under the <a href="https://github.com/Fawzyy34/DragCord/blob/main/LICENSE">GPL-3.0-or-later license</a>.</p>
+  </footer>
+</body>
+</html>

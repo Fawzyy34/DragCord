@@ -1,7 +1,7 @@
 <div align="center">
   <img src="assets/icons/app/icon.svg?rev=drake10" width="116" height="116" alt="DragCord origami drake">
   <h1>DragCord</h1>
-  <p><strong>A native Discord client for Windows, built for chat, calls and Go Live.</strong></p>
+  <p><strong>DragCord is a free, open-source Discord client for Windows with text chat, voice calls and Go Live screen sharing.</strong></p>
   <p>
     <a href="https://github.com/Fawzyy34/DragCord/releases/latest"><img src="https://img.shields.io/github/v/release/Fawzyy34/DragCord?style=flat-square&amp;label=stable&amp;color=5865f2" alt="Latest stable release"></a>
     <a href="#get-dragcord"><img src="https://img.shields.io/badge/Windows-x64-2e5b91?style=flat-square" alt="Windows x64"></a>
@@ -12,7 +12,8 @@
   <p>
     <a href="https://github.com/Fawzyy34/DragCord/releases/download/v1.0.11/DragCord-1.0.11-windows-x64-setup.exe"><strong>Download for Windows</strong></a> ·
     <a href="https://github.com/Fawzyy34/DragCord/releases/download/v1.0.11/DragCord-1.0.11-windows-x64-portable.zip">Portable ZIP</a> ·
-    <a href="#what-you-can-do">Features</a>
+    <a href="#what-you-can-do">Features</a> ·
+    <a href="https://fawzyy34.github.io/DragCord/">Project website</a>
   </p>
   <img src="docs/screenshots/dragcord-1.0.6-onyx.png" alt="DragCord with the Onyx theme, showing a server channel and its member list">
   <br><sub>Onyx theme on Windows. The conversation uses sample data from the local preview.</sub>
