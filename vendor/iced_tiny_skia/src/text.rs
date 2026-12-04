@@ -1,6 +1,6 @@
 use crate::core::alignment;
 use crate::core::text::{Alignment, Shaping};
-use crate::core::{Color, Font, Pixels, Point, Rectangle, Transformation};
+use crate::core::{Color, Font, Pixels, Point, Rectangle, Size, Transformation};
 use crate::graphics::text::cache::{self, Cache};
 use crate::graphics::text::editor;
 use crate::graphics::text::font_system;
@@ -10,6 +10,28 @@ use rustc_hash::{FxHashMap, FxHashSet};
 use std::borrow::Cow;
 use std::cell::RefCell;
 use std::collections::hash_map;
+
+/// Layout measures advances, while bitmap ink and italic bearings can extend past them.
+pub(crate) fn paragraph_paint_bounds(position: Point, size: Size) -> Rectangle {
+    Rectangle::new(position, size).expand(4.0)
+}
+
+pub(crate) fn damage_bounds(text: &crate::graphics::text::Text) -> Option<Rectangle> {
+    use crate::graphics::text::Text;
+
+    match text {
+        Text::Paragraph {
+            paragraph,
+            position,
+            clip_bounds,
+            transformation,
+            ..
+        } => paragraph_paint_bounds(*position, paragraph.min_bounds)
+            .intersection(clip_bounds)
+            .map(|bounds| bounds * *transformation),
+        _ => text.visible_bounds(),
+    }
+}
 
 #[derive(Debug)]
 pub struct Pipeline {

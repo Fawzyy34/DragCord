@@ -549,7 +549,7 @@ impl Engine {
                 };
 
                 let physical_bounds =
-                    Rectangle::new(*position, paragraph.min_bounds)
+                    crate::text::paragraph_paint_bounds(*position, paragraph.min_bounds)
                         * transformation;
 
                 if !clip_bounds.intersects(&physical_bounds) {

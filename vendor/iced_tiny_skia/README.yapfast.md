@@ -324,5 +324,10 @@ change spans several places):
     Win32 keeps one snapshot, since softbuffer's Win32 surface has only
     one backing buffer.
 
+47. `text.rs`, `layer.rs`, `engine.rs`: include the ink just outside a
+    paragraph's measured bounds when finding which pixels to erase and
+    which text to draw. Emoji and italic glyphs can leave pixels there as
+    chat scrolls.
+
 Unmarked lines are iced's. Updating iced means taking the new
 iced_tiny_skia and carrying each marked change over.

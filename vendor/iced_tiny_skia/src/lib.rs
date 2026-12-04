@@ -1016,6 +1016,47 @@ mod tests {
         }
     }
 
+    #[test]
+    fn scrolling_overhanging_text_matches_a_full_redraw() {
+        use crate::core::Point;
+        use crate::core::text::{self, Paragraph as _, Renderer as _};
+        use crate::graphics::text::{Paragraph, font_system};
+
+        font_system()
+            .write()
+            .unwrap()
+            .load_font(std::borrow::Cow::Borrowed(include_bytes!(
+                "../../../assets/fonts/dm-sans/DMSans-Italic[opsz,wght].ttf"
+            )));
+        let paragraph = Paragraph::with_text(text::Text {
+            content: "f",
+            bounds: Size::new(150.0, 100.0),
+            size: Pixels(32.0),
+            line_height: text::LineHeight::default(),
+            font: Font {
+                style: crate::core::font::Style::Italic,
+                ..Font::with_name("DM Sans")
+            },
+            align_x: text::Alignment::Left,
+            align_y: crate::core::alignment::Vertical::Top,
+            shaping: text::Shaping::Advanced,
+            wrapping: text::Wrapping::None,
+        });
+        let paint = |renderer: &mut Renderer, y: f32| {
+            renderer.reset(rect(0.0, 0.0, WIDTH as f32, HEIGHT as f32));
+            renderer.fill_paragraph(
+                &paragraph,
+                Point::new(30.0, y),
+                Color::WHITE,
+                Rectangle::INFINITE,
+            );
+        };
+        let mut window = Window::new();
+        window.draw_with(|renderer| paint(renderer, 20.0));
+        window.draw_with(|renderer| paint(renderer, 80.0));
+        assert!(window.pixels == whole_with(|renderer| paint(renderer, 80.0)));
+    }
+
     /// Art under a list and a tooltip over both, all partly see-through so
     /// a layer drawn twice or left out shows.
     fn frame(art: Rectangle, row: f32, tip: f32) -> Frame {

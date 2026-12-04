@@ -228,7 +228,7 @@ impl Layer {
             let transformation = item.transformation();
             item.as_slice()
                 .iter()
-                .filter_map(Text::visible_bounds)
+                .filter_map(crate::text::damage_bounds)
                 .map(move |bounds| bounds * transformation)
         });
         let primitives = self.primitives.iter().flat_map(|item| match item {
@@ -284,7 +284,7 @@ impl Layer {
             |item| {
                 item.as_slice()
                     .iter()
-                    .filter_map(Text::visible_bounds)
+                    .filter_map(crate::text::damage_bounds)
                     .map(|bounds| bounds * item.transformation())
                     .collect()
             },
@@ -293,7 +293,7 @@ impl Layer {
                     text_a.as_slice(),
                     text_b.as_slice(),
                     |text| {
-                        text.visible_bounds()
+                        crate::text::damage_bounds(text)
                             .into_iter()
                             .map(|bounds| bounds * text_a.transformation())
                             .collect()
