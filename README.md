@@ -10,8 +10,8 @@
   </p>
   <p><strong>84.26 MiB of resident memory at idle</strong> on our Windows 11 test PC, <a href="#dragcord-vs-discord">72.9% below the official Discord client</a> in the signed-out test.</p>
   <p>
-    <a href="https://github.com/Fawzyy34/DragCord/releases/download/v1.0.8/DragCord-1.0.8-windows-x64-setup.exe"><strong>Download for Windows</strong></a> ·
-    <a href="https://github.com/Fawzyy34/DragCord/releases/download/v1.0.8/DragCord-1.0.8-windows-x64-portable.zip">Portable ZIP</a> ·
+    <a href="https://github.com/Fawzyy34/DragCord/releases/download/v1.0.9/DragCord-1.0.9-windows-x64-setup.exe"><strong>Download for Windows</strong></a> ·
+    <a href="https://github.com/Fawzyy34/DragCord/releases/download/v1.0.9/DragCord-1.0.9-windows-x64-portable.zip">Portable ZIP</a> ·
     <a href="#what-you-can-do">Features</a>
   </p>
   <img src="docs/screenshots/dragcord-1.0.6-onyx.png" alt="DragCord with the Onyx theme, showing a server channel and its member list">
@@ -113,8 +113,8 @@ Choose a package for Windows x64 from the [latest stable release](https://github
 
 | Package | First launch | Updates |
 | --- | --- | --- |
-| [Installer](https://github.com/Fawzyy34/DragCord/releases/download/v1.0.8/DragCord-1.0.8-windows-x64-setup.exe) | Run setup for a Start menu entry and optional desktop shortcut. | Check **Settings → About**. Nightly builds are optional. |
-| [Portable ZIP](https://github.com/Fawzyy34/DragCord/releases/download/v1.0.8/DragCord-1.0.8-windows-x64-portable.zip) | Extract the whole ZIP and run **DragCord.exe**. | Enable automatic updates in **Settings → About**, or replace the application files and keep the adjacent `data` folder. |
+| [Installer](https://github.com/Fawzyy34/DragCord/releases/download/v1.0.9/DragCord-1.0.9-windows-x64-setup.exe) | Run setup for a Start menu entry and optional desktop shortcut. | Check **Settings → About**. Nightly builds are optional. |
+| [Portable ZIP](https://github.com/Fawzyy34/DragCord/releases/download/v1.0.9/DragCord-1.0.9-windows-x64-portable.zip) | Extract the whole ZIP and run **DragCord.exe**. | Enable automatic updates in **Settings → About**, or replace the application files and keep the adjacent `data` folder. |
 
 [Windows setup guide](docs/enhanced-windows.md) · [Release notes](https://github.com/Fawzyy34/DragCord/releases) · [Verify the download](SECURITY.md#verifying-a-download)
 
