@@ -84,7 +84,7 @@ pub struct Renderer {
     layers: layer::Stack,
 
     quad: quad::State,
-    triangle: triangle::State,
+    triangle: Option<triangle::State>,
     text: text::State,
     text_viewport: text::Viewport,
 
@@ -110,10 +110,7 @@ impl Renderer {
             layers: layer::Stack::new(),
 
             quad: quad::State::new(),
-            triangle: triangle::State::new(
-                &engine.device,
-                &engine.triangle_pipeline,
-            ),
+            triangle: None,
             text: text::State::new(),
             text_viewport: engine.text_pipeline.create_viewport(&engine.device),
 
@@ -150,7 +147,9 @@ impl Renderer {
         self.render(&mut encoder, target, clear_color, viewport);
 
         self.quad.trim();
-        self.triangle.trim();
+        if let Some(triangle) = self.triangle.as_mut() {
+            triangle.trim();
+        }
         self.text.trim();
 
         // TODO: Provide window id (?)
@@ -344,8 +343,13 @@ impl Renderer {
             if !layer.triangles.is_empty() {
                 let prepare_span = debug::prepare(debug::Primitive::Triangle);
 
-                self.triangle.prepare(
-                    &self.engine.triangle_pipeline,
+                let pipeline = self.engine.triangle_pipeline();
+                let triangle = self.triangle.get_or_insert_with(|| {
+                    triangle::State::new(&self.engine.device, pipeline)
+                });
+
+                triangle.prepare(
+                    pipeline,
                     &self.engine.device,
                     &mut self.staging_belt,
                     encoder,
@@ -501,8 +505,9 @@ impl Renderer {
                 let _ = ManuallyDrop::into_inner(render_pass);
 
                 let render_span = debug::render(debug::Primitive::Triangle);
-                mesh_layer += self.triangle.render(
-                    &self.engine.triangle_pipeline,
+                let triangle = self.triangle.as_mut().expect("prepared triangle state");
+                mesh_layer += triangle.render(
+                    self.engine.triangle_pipeline(),
                     encoder,
                     frame,
                     mesh_layer,

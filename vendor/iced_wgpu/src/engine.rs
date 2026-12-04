@@ -4,7 +4,7 @@ use crate::quad;
 use crate::text;
 use crate::triangle;
 
-use std::sync::{Arc, RwLock};
+use std::sync::{Arc, OnceLock, RwLock};
 
 #[derive(Clone)]
 pub struct Engine {
@@ -14,7 +14,8 @@ pub struct Engine {
 
     pub(crate) quad_pipeline: quad::Pipeline,
     pub(crate) text_pipeline: text::Pipeline,
-    pub(crate) triangle_pipeline: triangle::Pipeline,
+    triangle_pipeline: Arc<OnceLock<triangle::Pipeline>>,
+    antialiasing: Option<Antialiasing>,
     #[cfg(any(feature = "image", feature = "svg"))]
     pub(crate) image_pipeline: crate::image::Pipeline,
     pub(crate) primitive_storage: Arc<RwLock<primitive::Storage>>,
@@ -27,7 +28,7 @@ impl Engine {
         device: wgpu::Device,
         queue: wgpu::Queue,
         format: wgpu::TextureFormat,
-        antialiasing: Option<Antialiasing>, // TODO: Initialize AA pipelines lazily
+        antialiasing: Option<Antialiasing>,
         shell: Shell,
     ) -> Self {
         Self {
@@ -35,11 +36,8 @@ impl Engine {
 
             quad_pipeline: quad::Pipeline::new(&device, format),
             text_pipeline: text::Pipeline::new(&device, &queue, format),
-            triangle_pipeline: triangle::Pipeline::new(
-                &device,
-                format,
-                antialiasing,
-            ),
+            triangle_pipeline: Arc::default(),
+            antialiasing,
 
             #[cfg(any(feature = "image", feature = "svg"))]
             image_pipeline: {
@@ -56,6 +54,12 @@ impl Engine {
             queue,
             _shell: shell,
         }
+    }
+
+    pub(crate) fn triangle_pipeline(&self) -> &triangle::Pipeline {
+        self.triangle_pipeline.get_or_init(|| {
+            triangle::Pipeline::new(&self.device, self.format, self.antialiasing)
+        })
     }
 
     #[cfg(any(feature = "image", feature = "svg"))]

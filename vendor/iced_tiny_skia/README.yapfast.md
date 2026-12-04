@@ -319,5 +319,10 @@ change spans several places):
     this is a workaround. The count is the process's, so frames of more
     than one window share it.
 
+46. `window/compositor.rs` `present`: the same damage comparison drives
+    drawing and presentation when the backing buffer holds the last frame.
+    Win32 keeps one snapshot, since softbuffer's Win32 surface has only
+    one backing buffer.
+
 Unmarked lines are iced's. Updating iced means taking the new
 iced_tiny_skia and carrying each marked change over.

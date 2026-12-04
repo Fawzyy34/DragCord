@@ -73,8 +73,7 @@ pub fn install() {
     if crate::renderer::gpu() {
         return;
     }
-    yapfast_core::chat::set_pixel_buffers(|width, height, rgba| {
-        let mut pixels = rgba.to_vec();
+    yapfast_core::chat::set_pixel_buffers(|width, height, mut pixels| {
         debug_assert_eq!(pixels.len(), width as usize * height as usize * 4);
         paint::to_native(&mut pixels);
         Box::new(NativePixels(pixels))

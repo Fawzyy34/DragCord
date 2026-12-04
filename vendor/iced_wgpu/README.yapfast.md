@@ -28,3 +28,6 @@ Changes, marked `Yapfast port` in the source:
   parent's bounds, as a clip inside a clip is, as in the CPU renderer
   (its patch 28). Stock, a picture cut to its box or a themed button's own
   layer inside a scrolled page drew over the page's header.
+- `src/engine.rs`, `src/lib.rs`: create the shared mesh pipelines and
+  each renderer's mesh state on its first triangle batch. Screens that
+  only draw text, images and quads never allocate them.

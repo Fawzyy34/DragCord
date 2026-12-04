@@ -25,6 +25,55 @@ Both clients ran one at a time on Windows 11 x64 (Intel Core i5-12400F, RTX 3060
 
 </details>
 
+## December 4 performance build vs 1.0.9
+
+Windows 11 x64, Core i5-12400F and RTX 3060. The released 1.0.9 executable
+and the optimized build ran one at a time with fresh profiles against the
+same local test server. The idle fixture had 30 servers, 300 added DMs and
+300 added members, with a 1120×760 channel window and images in its history.
+Each idle run collected eight one-second samples after an eight-second
+warm-up. Figures are medians of two runs per build in alternating order.
+
+| Idle metric | DragCord 1.0.9 | Performance build |
+| --- | ---: | ---: |
+| GPU renderer, dedicated GPU memory | 110.59 MiB | **100.91 MiB** |
+| GPU renderer, private committed RAM | 298.26 MiB | 296.19 MiB |
+| GPU renderer, private working set | 146.48 MiB | 153.80 MiB |
+| Software renderer, private working set | 35.55 MiB | 36.39 MiB |
+
+Private working set is the resident private RAM counter shown by process
+monitors such as Argus. It varied from 145.69 to 161.90 MiB on the optimized
+GPU runs. Idle measurements did not establish a RAM reduction. Dedicated
+GPU memory dropped in both GPU-renderer comparisons.
+
+During scripted scrolling through the same long messages, the software
+renderer's median damage comparison took 38–39 µs in 1.0.9 and 22 µs in
+both optimized runs. These are measurements of the comparison between
+frames. Drawing took about 1.2 ms per changed frame in both builds.
+
+### Go Live
+
+Each run sent the built-in 640×360 moving bars to the local test server
+using H.265 NVENC at 60 FPS. The preview was hidden. Nine samples were
+taken at one-second intervals after the server received at least 60 frames.
+
+| Stream worker | DragCord 1.0.9 | Performance build |
+| --- | ---: | ---: |
+| CPU time, ms per elapsed second | 69.07–90.51 | 66.70–68.99 |
+| Private working set, MiB | 116.42–116.46 | 115.98–116.22 |
+| Dedicated video encode engine utilization | 5.11–6.78% | 4.89–6.78% |
+| Frames received per second | 60.02–60.04 | 59.97–60.00 |
+
+The local server reported zero undecryptable packets in all four runs.
+CPU measurements covered short intervals and video engine utilization
+varied between runs.
+
+In a separate allocation test with 600 encoded units, 700 KiB keyframes
+every 120 frames, 20 KiB interframes and up to three live buffers, the
+encoded-frame pool retained 192 KiB after the last frame, down from 3 MiB.
+Peak pool memory fell from 3 MiB to 1.19 MiB. This isolates the pool and
+its allocations from the encoder and the rest of the app.
+
 ## Go Live before and after
 
 On the same PC, the Windows release stream worker encoded the built-in moving-bars source at **640×360, 60 FPS, H.265 NVENC** and sent it to the local [Discord test server](../testing/fake_discord.ts). Each build ran three times in alternating order. Each sample ran for six seconds after RTP output started. The local preview consumer took frames at 20 Hz. CPU is process CPU time per elapsed second, with 1,000 ms/s equivalent to one fully used logical core. GPU readings use the Windows process counter for the video-encode engine. The GPU counters describe the stream worker, excluding the application window and other processes.

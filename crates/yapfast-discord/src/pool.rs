@@ -14,20 +14,13 @@ use std::{
 /// The buffers one encoder's frames are encoded into, reused as their frames
 /// are sent. [`Pool::checkout`] hands one out and [`Encoded`]'s drop brings
 /// it back; neither ever waits for one to come back.
-/// The most buffers a [`Pool`] keeps: one being encoded into, one queued to
-/// send, and one being sent. The queue is four frames deep, so a queue that
-/// fills allocates a buffer per frame beyond these and frees it with the
-/// frame: memory is a product goal, and a pool that kept pace with a stall
-/// would hold it for a burst that may not come.
+/// The most idle buffers a pool keeps, enough for the frames normally in
+/// flight. More can be checked out during a burst and are freed on return.
 pub const BUFFERS: usize = 3;
-/// Where a [`Pool`]'s buffers start: two bytes a pixel is room for a keyframe
-/// of noise, but a stream's frames are a small fraction of that, and most
-/// never need more. One that does grows the pool.
-const START: usize = 512 * 1024;
+/// Keep ordinary interframes in small buffers even after a large keyframe.
+const MIN_BUFFER: usize = 64 * 1024;
 
 pub struct Pool {
-    /// The size buffers are handed out at now: a frame too big grows it.
-    capacity: AtomicUsize,
     /// The most a frame of the encoder's size can need.
     max: usize,
     idle: Mutex<Vec<Vec<u8>>>,
@@ -49,11 +42,9 @@ pub struct Encoded {
 
 impl Pool {
     /// A pool of buffers for an encoder's frames, which never need more than
-    /// `max` bytes: enough for a keyframe of noise. They start at [`START`],
-    /// or at `max` where that is already smaller.
+    /// `max` bytes: enough for a keyframe of noise.
     pub fn new(max: usize) -> Self {
         Self {
-            capacity: AtomicUsize::new(max.min(START)),
             max,
             idle: Mutex::new(Vec::new()),
             created: AtomicUsize::new(0),
@@ -62,54 +53,33 @@ impl Pool {
         }
     }
 
-    /// A buffer of the pool's current size to encode a frame into: an idle
-    /// one, or a new one when every buffer is still out.
-    pub fn checkout(self: &Arc<Self>) -> Encoded {
-        let capacity = self.capacity.load(Ordering::Relaxed);
-        let idle = lock(&self.idle).pop();
-        let buffer = match idle {
-            Some(buffer) if buffer.capacity() == capacity => buffer,
-            // A buffer of a size the pool has outgrown is no use to it: it is
-            // let go, and what the pool holds goes down with it.
-            stale => {
-                if let Some(stale) = stale {
-                    self.release(stale.capacity());
-                }
-                self.created.fetch_add(1, Ordering::Relaxed);
-                self.hold(capacity);
-                vec![0; capacity]
-            }
+    /// Gives the access unit room without growing the other buffers.
+    pub fn checkout(self: &Arc<Self>, size: usize) -> Option<Encoded> {
+        if size > self.max {
+            return None;
+        }
+        let capacity = size
+            .max(MIN_BUFFER)
+            .checked_next_power_of_two()
+            .unwrap_or(self.max)
+            .min(self.max);
+        let idle = {
+            let mut idle = lock(&self.idle);
+            idle.iter()
+                .rposition(|buffer| buffer.capacity() == capacity)
+                .map(|index| idle.remove(index))
         };
-        Encoded {
+        let buffer = idle.unwrap_or_else(|| {
+            let buffer = vec![0; capacity];
+            self.created.fetch_add(1, Ordering::Relaxed);
+            self.hold(buffer.capacity());
+            buffer
+        });
+        Some(Encoded {
             buffer,
-            len: capacity,
+            len: size,
             pool: Some(self.clone()),
-        }
-    }
-
-    /// Doubles the size buffers are handed out at, up to the pool's max, for
-    /// a frame too big for them: false when it is already as large as a
-    /// frame of the encoder's size can need, so the caller gives up.
-    pub fn grow(&self) -> bool {
-        let capacity = self.capacity.load(Ordering::Relaxed);
-        if capacity >= self.max {
-            return false;
-        }
-        // The idle buffers of the size this leaves are ones the pool will never
-        // hand out again: a checkout drops one it has outgrown, so they would sit
-        // under the stack's new top for the rest of the stream, held for nothing.
-        // Growing is the one moment they are all in one place to give back, so it
-        // is where they go; a buffer still out is dropped by `Encoded`'s own size
-        // check when it comes back.
-        self.trim();
-        self.capacity
-            .store((capacity * 2).min(self.max), Ordering::Relaxed);
-        true
-    }
-
-    /// The size of buffer it hands out now.
-    pub fn capacity(&self) -> usize {
-        self.capacity.load(Ordering::Relaxed)
+        })
     }
 
     /// The bytes the pool's buffers hold now, idle and out on loan, and the most
@@ -123,8 +93,7 @@ impl Pool {
     }
 
     /// Gives back the idle buffers now, for a machine short of memory. What is
-    /// out on loan comes back to the pool's own check and stays or goes by the
-    /// size it was made at, so nothing in flight is ever resized or freed.
+    /// out on loan stays valid and can return to the pool as usual.
     pub fn trim(&self) {
         let mut idle = lock(&self.idle);
         let bytes: usize = idle.iter().map(Vec::capacity).sum();
@@ -189,75 +158,40 @@ impl Drop for Encoded {
         let Some(pool) = self.pool.take() else {
             return;
         };
-        let capacity = self.buffer.capacity();
         let buffer = std::mem::take(&mut self.buffer);
-        // A buffer another size than the pool's is no use to it, and neither is
-        // one past the few a stream works through: both are let go, and what the
-        // pool holds goes down with them.
-        if capacity == pool.capacity() {
-            let mut idle = lock(&pool.idle);
-            if idle.len() < BUFFERS {
-                idle.push(buffer);
-                return;
-            }
+        let mut idle = lock(&pool.idle);
+        if idle.len() == BUFFERS {
+            pool.release(idle.remove(0).capacity());
         }
-        pool.release(capacity);
+        idle.push(buffer);
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::voice_connection::lock;
 
-    /// Growing the pool gives back the idle buffers of the size it leaves.
-    ///
-    /// Three idle buffers are the most the pool keeps, one each for a frame
-    /// being encoded, one queued and one being sent. A checkout discards an idle
-    /// buffer the size it has outgrown, but only the one at the top of the stack:
-    /// once a new-size buffer is back, serial checkouts cycle it and never reach
-    /// the smaller ones underneath. Growing is where they are all in hand, so it
-    /// is where they go, and the memory is counted here rather than the buffers.
     #[test]
-    fn growing_the_pool_gives_back_the_buffers_it_outgrew() {
-        const OLD: usize = 512 * 1024;
-        let pool = Arc::new(Pool::new(4 * OLD));
-        assert_eq!(pool.capacity(), OLD);
-        // What the pool holds while it is idle: the bytes of every buffer it
-        // could hand out, which is the number a stream's memory is about.
-        let idle_bytes = || -> usize { lock(&pool.idle).iter().map(Vec::capacity).sum() };
-        assert_eq!(idle_bytes(), 0, "nothing allocated yet");
-
-        let held: Vec<Encoded> = (0..BUFFERS).map(|_| pool.checkout()).collect();
-        drop(held);
-        assert_eq!(idle_bytes(), BUFFERS * OLD, "three idle buffers");
-
-        assert!(pool.grow());
-        assert_eq!(pool.capacity(), 2 * OLD);
-        // The three buffers of the size it left are gone rather than stranded
-        // under the new top of the stack.
-        assert_eq!(idle_bytes(), 0, "idle buffers of the size the pool outgrew");
-
-        // One buffer checked out and returned, frame after frame: the pool hands
-        // the same one back, and what it holds between frames is that one buffer
-        // at the size it hands out now.
-        let mut live = 0;
-        for frame in 0..10 {
-            let mut buffer = pool.checkout();
-            live = buffer.spare().len();
-            buffer.finish(4);
-            assert_eq!(live, 2 * OLD, "frame {frame} was encoded into {live} bytes");
-            drop(buffer);
-            assert_eq!(
-                idle_bytes(),
-                2 * OLD,
-                "frame {frame} left the idle pool holding {} bytes",
-                idle_bytes()
-            );
+    fn large_keyframes_do_not_grow_interframe_buffers() {
+        let pool = Arc::new(Pool::new(4 * 1024 * 1024));
+        for _ in 0..2 {
+            let large = pool.checkout(700 * 1024).unwrap();
+            let small = pool.checkout(20 * 1024).unwrap();
+            assert_eq!(small.buffer.len(), MIN_BUFFER);
+            assert_eq!(large.buffer.len(), 1024 * 1024);
         }
-        // Two buffers allocated in all: the three of the old size, freed by the
-        // growth, and the one the frames after it go through.
-        assert_eq!(pool.created(), BUFFERS + 1);
-        assert!(live > OLD, "the pool grew rather than kept the old size");
+        assert_eq!(pool.created(), 2);
+        assert_eq!(
+            pool.bytes(),
+            (1024 * 1024 + MIN_BUFFER, 1024 * 1024 + MIN_BUFFER)
+        );
+        assert!(pool.checkout(4 * 1024 * 1024 + 1).is_none());
+        for buffer in (0..5)
+            .map(|_| pool.checkout(100).unwrap())
+            .collect::<Vec<_>>()
+        {
+            drop(buffer);
+        }
+        assert_eq!(pool.bytes().0, BUFFERS * MIN_BUFFER);
     }
 }

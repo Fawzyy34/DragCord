@@ -1665,7 +1665,7 @@ impl PixelBuffer for Vec<u8> {
 }
 
 /// Makes a buffer for a `width` by `height` picture holding `rgba`.
-pub type MakePixels = fn(u32, u32, &[u8]) -> Box<dyn PixelBuffer>;
+pub type MakePixels = fn(u32, u32, Vec<u8>) -> Box<dyn PixelBuffer>;
 
 static MAKE_PIXELS: std::sync::OnceLock<MakePixels> = std::sync::OnceLock::new();
 
@@ -1677,7 +1677,7 @@ pub fn set_pixel_buffers(make: MakePixels) {
 impl Pixels {
     pub fn new(width: u32, height: u32, rgba: Vec<u8>) -> Self {
         match MAKE_PIXELS.get() {
-            Some(make) => Self(make(width, height, &rgba)),
+            Some(make) => Self(make(width, height, rgba)),
             None => Self(Box::new(rgba)),
         }
     }

@@ -42,6 +42,13 @@ Both clients ran three times with fresh profiles and their default renderers on 
 
 In a separate local test against DragCord 1.0.6, the worker sent a 640×360 H.265 stream configured for 60 FPS with NVENC. The preview consumed the same **120 frames in six seconds**, with **120 wake-ups instead of 360**. Outgoing CPU, GPU and memory figures were similar in this test. [Go Live test conditions and results](docs/windows-validation.md#go-live-before-and-after).
 
+### December 4 performance build
+
+In a comparison with DragCord 1.0.9 on Windows, the GPU renderer used
+**about 10 MiB less dedicated GPU memory** at idle. The software renderer
+also spent less time comparing frames while scrolling. The Go Live worker
+sustained 60 FPS in the local H.265 test. [Measurements and limitations](docs/windows-validation.md#december-4-performance-build-vs-109).
+
 ## What you can do
 
 ### Keep conversations in reach

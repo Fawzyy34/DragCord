@@ -195,8 +195,8 @@ pub fn present(
         surface.layer_stack.clear();
     }
 
+    let age = buffer.age();
     let last_layers = {
-        let age = buffer.age();
 
         surface.max_age = surface.max_age.max(age);
         surface.layer_stack.truncate(surface.max_age as usize);
@@ -236,7 +236,26 @@ pub fn present(
     // already worked it out). The draw's `damage` is against the buffer's
     // own older frame.
     let bounds = Rectangle::with_size(viewport.logical_size());
-    let shown = front.map(|_| changes.all().collect::<Vec<_>>());
+    let damage = if age == 1 && front.is_some() {
+        changes.all().collect()
+    } else {
+        last_layers
+            .and_then(|(last_layers, last_background)| {
+                (*last_background == background_color).then(|| {
+                    crate::layer::changes(last_layers, renderer.layers())
+                        .all()
+                        .collect()
+                })
+            })
+            .unwrap_or_else(|| vec![bounds])
+    };
+    let shown = if age == 1 {
+        Some(physical(&merged(damage::group(damage.clone(), bounds)), viewport))
+    } else {
+        front.map(|_| {
+            physical(&merged(damage::group(changes.all().collect(), bounds)), viewport)
+        })
+    };
     renderer.layer_changes(
         changes.layers,
         changes.shifted,
@@ -244,35 +263,23 @@ pub fn present(
         physical_size,
     );
 
-    // Yapfast port (patch 27): a layer that came or went damages what it
-    // drew (`Layer::extent`), not its bounds; (patch 41) paired as above.
-    let damage = last_layers
-        .and_then(|(last_layers, last_background)| {
-            (*last_background == background_color).then(|| {
-                crate::layer::changes(last_layers, renderer.layers())
-                    .all()
-                    .collect()
-            })
-        })
-        .unwrap_or_else(|| vec![Rectangle::with_size(viewport.logical_size())]);
-    let shown = if buffer.age() == 1 {
-        Some(damage.clone())
-    } else {
-        shown
-    }
-    .map(|shown| physical(&merged(damage::group(shown, bounds)), viewport));
-
     let diffed = start.map(|_| Instant::now());
     let (mut regions, mut area) = (0, 0.0);
 
     if damage.is_empty() {
-        if let Some(last_layers) = last_layers {
+        // Presenting the same pixels back into a single-buffered surface
+        // leaves its snapshot current.
+        if !cfg!(windows) && let Some(last_layers) = last_layers {
             surface.layer_stack.push_front(last_layers.clone());
         }
     } else {
         surface
             .layer_stack
             .push_front((renderer.layers().to_vec(), background_color));
+
+        // The Win32 backend only ever reuses its last presented buffer.
+        #[cfg(windows)]
+        surface.layer_stack.truncate(1);
 
         let damage = merged(damage::group(
             damage,

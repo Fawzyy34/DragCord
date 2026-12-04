@@ -401,28 +401,18 @@ impl Encoder {
     }
 
     /// Copies the access unit `size` bytes long that the encoder has put
-    /// aside into a buffer from the encoder's pool. A unit larger than the
-    /// buffers grows them, doubling until one holds it, and the picture is not
-    /// encoded again: the encoder already moved on from it, so a second
-    /// encode would reference a frame the receiver never got. This is the one
-    /// copy of a frame's bytes between the encoder and the packetizer.
+    /// aside into a buffer of the right size from the encoder's pool.
+    /// This is the one copy between the encoder and the packetizer.
     fn collect(&mut self, encoded: Option<(usize, bool)>) -> Result<Option<Frame>> {
         let Some((size, keyframe)) = encoded else {
             return Ok(None);
         };
-        while self.out.capacity() < size {
-            if !self.out.grow() {
-                bail!(
-                    "the {:?} frame doesn't fit {} bytes",
-                    self.codec,
-                    self.out.capacity()
-                );
-            }
-        }
-        let mut out = self.out.checkout();
+        let Some(mut out) = self.out.checkout(size) else {
+            bail!("the {:?} frame is too large ({size} bytes)", self.codec);
+        };
         let spare = out.spare();
-        // SAFETY: the buffer is at least the unit's size, which the pool was
-        // grown to above, and both stay put during the call.
+        // SAFETY: the buffer holds the whole unit, and both stay put during
+        // the call.
         let copied = unsafe { (self.drain)(self.raw, spare.as_mut_ptr(), spare.len()) };
         if copied <= 0 {
             bail!("the {:?} encoder lost the frame it produced", self.codec);
@@ -751,10 +741,10 @@ mod tests {
     #[test]
     fn the_pool_takes_its_buffers_back() {
         let pool = Arc::new(Pool::new(1024));
-        let held: Vec<Encoded> = (0..3).map(|_| pool.checkout()).collect();
+        let held: Vec<Encoded> = (0..3).map(|_| pool.checkout(512).unwrap()).collect();
         assert_eq!(pool.created(), 3);
         drop(held);
-        let again: Vec<Encoded> = (0..3).map(|_| pool.checkout()).collect();
+        let again: Vec<Encoded> = (0..3).map(|_| pool.checkout(512).unwrap()).collect();
         assert_eq!(
             pool.created(),
             3,
@@ -763,36 +753,10 @@ mod tests {
         drop(again);
     }
 
-    /// Growing doubles towards the cap a frame of the encoder's size can
-    /// need, and stops there; a buffer of the size it left is dropped when
-    /// it comes back.
+    /// A large access unit is copied once, and the next unit of the same
+    /// size can reuse its buffer.
     #[test]
-    fn the_pool_grows_up_to_its_max() {
-        let pool = Arc::new(Pool::new(1536 * 1024));
-        assert_eq!(pool.capacity(), 512 * 1024);
-        let old = pool.checkout();
-        assert!(pool.grow());
-        assert_eq!(pool.capacity(), 1024 * 1024);
-        assert!(pool.grow());
-        assert_eq!(pool.capacity(), 1536 * 1024, "clamped to the frame's cap");
-        assert!(!pool.grow(), "already as large as a frame can need");
-        drop(old);
-        let mut grown = pool.checkout();
-        assert_eq!(grown.spare().len(), 1536 * 1024);
-        assert_eq!(
-            pool.created(),
-            2,
-            "the buffer of the size it outgrew was dropped"
-        );
-    }
-
-    /// A frame too big for the lean buffer grows the pool's buffer, is copied
-    /// into it from the encoder's own copy, and leaves the pool at the size
-    /// that held it. The shim is a stand-in, since no real encoder here makes a
-    /// 700 KiB frame on demand: it answers the size it produced, as
-    /// native/h264.c and native/hwenc.c now do, and hands that frame over once.
-    #[test]
-    fn a_frame_too_big_for_the_lean_buffer_grows_the_pool() {
+    fn a_large_frame_is_copied_once_and_its_buffer_reused() {
         const BULKY: usize = 700 * 1024;
         // What each encoder call did: a picture this size is one submission and
         // one copy, so a submitted count above the pictures encoded is a frame
@@ -840,7 +804,6 @@ mod tests {
 
         let mut encoder =
             Encoder::new(Codec::H264, 1280, 720, 30, 500, Effort::Light, None).unwrap();
-        assert_eq!(encoder.out.capacity(), 512 * 1024);
         encoder.encode = produces_bulky;
         encoder.drain = drains_bulky;
         let rgba = vec![0u8; 1280 * 720 * 4];
@@ -851,13 +814,10 @@ mod tests {
         // The frame that outgrew the pool was produced once and copied once.
         assert_eq!(SUBMITTED.load(AtomicOrdering::Relaxed), 1);
         assert_eq!(DRAINED.load(AtomicOrdering::Relaxed), 1);
-        assert_eq!(encoder.out.capacity(), 1024 * 1024);
         drop(frame);
-        // The grown buffer came back, and is the one the next frame uses.
+        // The buffer came back, and is the one the next frame uses.
         let again = encoder.encode(&rgba, 3000, false).unwrap().unwrap();
         assert_eq!(again.data.len(), BULKY);
-        // The buffer is taken at the size that holds the frame, so the pool never
-        // made one of the size it outgrew: one buffer, not two.
         assert_eq!(encoder.created(), 1);
         assert_eq!(
             SUBMITTED.load(AtomicOrdering::Relaxed),
