@@ -1,3 +1,7 @@
+# DragCord 1.0.9
+
+- All DMs now sends search results to their actual private conversation so Jump opens the right message.
+
 # DragCord 1.0.8
 
 - Preview external emojis and stickers in the composer before sending. Eligible picker items show without locks when their setting is enabled.
